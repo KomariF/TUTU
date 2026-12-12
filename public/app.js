@@ -33,7 +33,14 @@ async function query(id){
  const next=await res.json();if(!next.rows)throw Error('invalid response')
  if(ticket!==seq)return
  data=next
- el('examples').innerHTML='试试查询'+buttons(data.examples)
+ el('examples').innerHTML=data.examples.length?'试试查询'+buttons(data.examples):''
+ if(!data.hours.length){
+  const state=await (await fetch('/archive')).json()
+  if(ticket!==seq)return
+  el('status').textContent=state.busy?'正在从天凤同步对局，首次使用需要联网。数据就绪后将自动查询。':'暂无本地日志。请联网后重启，或在「历史数据」中导入年度 ZIP。'
+  if(state.busy)setTimeout(()=>{if(ticket===seq&&$('input').value===id)query(id)},4000)
+  return
+ }
  el('status').textContent=data.rows.length?'':range()+'。未找到匹配记录，请核对完整 ID 或检查收录范围。'
  if(!data.id)return
  el('results').hidden=false

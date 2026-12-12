@@ -221,7 +221,7 @@ el('archives').onclick=async()=>{
  if(a.busy){
  box.textContent=(a.active||'近期数据')+' 同步中，请稍候…'
  timer=setTimeout(refresh,5000)
- }else if(!a.months.length)box.textContent='暂无官方索引，请运行 start.cmd。'
+ }else if(!a.months.length)box.textContent='暂无官方索引，请联网后重启，或导入年度 ZIP。'
  else{
  box.innerHTML='<select aria-label="历史月份">'+a.months.map(m=>'<option value="'+m+'">'+m.slice(0,4)+' 年 '+m.slice(4)+' 月</option>').join('')+'</select><button class="watch">同步此月</button><p>'+esc(a.message)+'</p>'
  box.querySelector('button').onclick=async e=>{
