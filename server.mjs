@@ -1,3 +1,4 @@
+import {watchSource} from './watch.mjs'
 import {spawn} from 'node:child_process'
 import fs from 'node:fs'
 import {gunzipSync} from 'node:zlib'
@@ -30,9 +31,16 @@ if(isMainThread){
  function syncing(){
  try{process.kill(Number(fs.readFileSync('cache/sync.lock','utf8')),0);return true}catch{return false}
  }
- const server=createServer((req,res)=>{
+ const lobby=watchSource()
+ const server=createServer(async(req,res)=>{
  if(desktop&&req.headers.host!=='127.0.0.1:'+server.address().port){res.writeHead(403);return res.end()}
  const url=new URL(req.url,'http://localhost')
+ if(url.pathname==='/watch'){
+  res.setHeader('Content-Type','application/json; charset=utf-8')
+  res.setHeader('Cache-Control','no-store')
+  if(req.method!=='GET'||req.headers.host!=='127.0.0.1:'+server.address().port||req.headers['sec-fetch-site']==='cross-site'){res.writeHead(403);return res.end('{}')}
+  return res.end(JSON.stringify(process.argv.includes('--offline')?{ok:false}:await lobby()))
+ }
  if(url.pathname==='/refresh'){
   res.setHeader('Content-Type','application/json; charset=utf-8')
   res.setHeader('Cache-Control','no-store')
@@ -63,7 +71,7 @@ if(isMainThread){
  worker.postMessage({key,id:url.searchParams.get('id')?.trim().slice(0,60)})
  return
  }
- const type=new Map([['/','text/html'],['/app.js','text/javascript'],['/analysis.js','text/javascript'],['/style.css','text/css'],['/tiles.svg','image/svg+xml']]).get(url.pathname)
+ const type=new Map([['/','text/html'],['/app.js','text/javascript'],['/analysis.js','text/javascript'],['/style.css','text/css'],['/watch.js','text/javascript'],['/watch.css','text/css'],['/tiles.svg','image/svg+xml']]).get(url.pathname)
  if(!type){res.writeHead(404);return res.end()}
  res.setHeader('Content-Type',type+'; charset=utf-8')
  fs.createReadStream(root+'public'+(url.pathname==='/'?'/index.html':url.pathname)).pipe(res)
@@ -145,3 +153,4 @@ if(isMainThread){
  catch(e){console.error(e);parentPort.postMessage({key,body:'{}'})}
  })
 }
+
