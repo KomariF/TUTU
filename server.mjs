@@ -1,0 +1,138 @@
+import {spawn} from 'node:child_process'
+import fs from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import {createServer} from 'node:http'
+import {fileURLToPath} from 'node:url'
+import {Worker,isMainThread,parentPort} from 'node:worker_threads'
+if(isMainThread){
+ const desktop=process.argv.includes('--desktop')
+ const root=fileURLToPath(new URL('.',import.meta.url))
+ if(!desktop)process.chdir(root)
+ fs.mkdirSync('cache',{recursive:true})
+ const worker=new Worker(new URL(import.meta.url))
+ const pending=new Map()
+ let ticket=0
+ worker.on('message',({key,body})=>{pending.get(key)?.end(body);pending.delete(key)})
+ let active='',message='',job
+ function sync(argument,label){
+  active=label;message=''
+  job=spawn(process.execPath,[root+'sync.mjs',argument],{windowsHide:true,stdio:'ignore'})
+  job.on('error',()=>{message='无法启动同步';active=''})
+  job.on('exit',code=>{message=active+(code?' 同步中断，已保留成功文件，请重试':' 同步完成，请重新查询');active=''})
+ }
+ function archives(){
+ const options=new Set()
+ for(const file of ['cache/list','cache/old'])if(fs.existsSync(file)){
+ for(const m of fs.readFileSync(file,'utf8').matchAll(/scb(\d{6})\d{2,4}\.log\.gz/g))options.add(m[1])
+ }
+ return [...options].sort().reverse()
+ }
+ function syncing(){
+ try{process.kill(Number(fs.readFileSync('cache/sync.lock','utf8')),0);return true}catch{return false}
+ }
+ const server=createServer((req,res)=>{
+ if(desktop&&req.headers.host!=='127.0.0.1:'+server.address().port){res.writeHead(403);return res.end()}
+ const url=new URL(req.url,'http://localhost')
+ if(url.pathname==='/archive'){
+ res.setHeader('Content-Type','application/json; charset=utf-8')
+ res.setHeader('Cache-Control','no-store')
+ const months=archives()
+ if(req.method==='POST'){
+ const month=url.searchParams.get('month')
+ if(req.headers.origin!=='http://127.0.0.1:'+server.address().port||!months.includes(month)||active||syncing()){
+ res.writeHead(409);return res.end('{}')
+ }
+ sync(month,month)
+ }
+ return res.end(JSON.stringify({months,busy:!!active||syncing(),active,message}))
+ }
+ if(url.pathname==='/api'){
+ res.setHeader('Content-Type','application/json; charset=utf-8')
+ res.setHeader('Cache-Control','no-store')
+ const key=++ticket
+ pending.set(key,res)
+ worker.postMessage({key,id:url.searchParams.get('id')?.trim().slice(0,60)})
+ return
+ }
+ const type=new Map([['/','text/html'],['/app.js','text/javascript'],['/analysis.js','text/javascript'],['/style.css','text/css'],['/tiles.svg','image/svg+xml']]).get(url.pathname)
+ if(!type){res.writeHead(404);return res.end()}
+ res.setHeader('Content-Type',type+'; charset=utf-8')
+ fs.createReadStream(root+'public'+(url.pathname==='/'?'/index.html':url.pathname)).pipe(res)
+ })
+ server.on('error',e=>{console.error(e.message);process.exit(1)})
+ server.listen(Number(process.env.PORT||4174),'127.0.0.1',()=>{
+  if(!desktop)return
+  process.stdin.on('end',()=>{job?.kill();process.exit(0)}).resume()
+  console.log('READY')
+  if(!process.argv.includes('--offline')&&!syncing())sync('43','近期数据')
+ })
+}else{
+ const cache=new Map()
+ let bytes=0
+ function read(file){
+ const path='cache/'+file,size=fs.statSync(path).size
+ const last=cache.get(file)
+ if(last?.size===size)return last.buf
+ const buf=gunzipSync(fs.readFileSync(path))
+ bytes+=buf.length-(last?.buf.length||0)
+ cache.set(file,{size,buf})
+ while(bytes>256e6){
+ const k=cache.keys().next().value;bytes-=cache.get(k).buf.length;cache.delete(k)
+ }
+ return buf
+ }
+ function lookup(id){
+ const names=fs.readdirSync('cache')
+ const dates=names.filter(x=>/^scb\d{8}(\d\d)?\.log\.gz$/.test(x)).map(x=>x.slice(3,-7))
+ const days=new Set(dates.filter(x=>x.length===8))
+ const hours=dates.filter(x=>x.length===8||!days.has(x.slice(0,8))).sort().reverse()
+ const links=new Set(names.filter(x=>/^scc\d{8}(\d\d)?\.html\.gz$/.test(x)).map(x=>x.slice(3,-8)))
+ const examples=[]
+ for(const day of hours){
+ if(!links.has(day))continue
+ for(const match of read('scc'+day+'.html.gz').toString().matchAll(/<\/a> \| ([一-龥ぁ-んァ-ン]{2,7})\(/g)){
+ if(!examples.includes(match[1]))examples.push(match[1])
+ if(examples.length>=4)break
+ }
+ if(examples.length>=4)break
+ }
+ if(!examples.length&&hours.length)examples.push(...[...read('scb'+hours[0]+'.log.gz').toString().matchAll(/\| ([一-龥ぁ-んァ-ン]{2,7})\(/g)].slice(0,4).map(x=>x[1]))
+ id=id||examples[0]||''
+ const rows=[],needle=Buffer.from(id+'(')
+ function matches(file,fn){
+ const buf=read(file)
+ let pos=0
+ while((pos=buf.indexOf(needle,pos))!==-1){
+ const start=buf.lastIndexOf(10,pos)+1,end=buf.indexOf(10,pos)
+ pos=end<0?buf.length:end+1
+ fn(buf.toString('utf8',start,end<0?buf.length:end).trim())
+ }
+ }
+ if(id&&id!=='NoName')for(const date of hours){
+ const replays=new Map(),selected=[]
+ matches('scb'+date+'.log.gz',line=>{
+ const m=line.match(/^(\d\d:\d\d)\s*\|\s*(\d+)\s*\|\s*([三四].+?)\s*\|\s*(.*)$/)
+ if(!m)return
+ const players=[...m[4].matchAll(/(.*?)\(([+-]?\d+(?:\.\d+)?)\)(?:\s+|$)/g)].map(x=>[x[1].trim(),Number(x[2])])
+ const i=players.findIndex(p=>p[0]===id)
+ if(i<0||players.length!==(m[3][0]==='三'?3:4)||players.filter(p=>p[0]===id).length!==1)return
+ const time=date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6,8)+' '+m[1]
+ selected.push({line,time,minutes:+m[2],rule:m[3],players,rank:i+1,score:players[i][1]})
+ })
+ if(selected.some(r=>r.rule[1]==='鳳')&&links.has(date)){
+ const decode=s=>s.replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&amp;','&')
+ const html=read('scc'+date+'.html.gz').toString()
+ for(const line of html.split(/\r?\n/)){
+ const m=line.match(/^(.*?)<a [^>]*\?log=([\da-zA-Z-]+)"[^>]*>.*?<\/a> \| (.*?)<br>/)
+ if(m)replays.set(m[1]+decode(m[3]),m[2])
+ }
+ }
+ for(const {line,...r} of selected)rows.push({...r,log:replays.get(line)})
+ }
+ return {hours,examples,id,rows,links:hours.filter(x=>links.has(x)).length,syncing:fs.existsSync('cache/sync.lock')}
+ }
+ parentPort.on('message',({key,id})=>{
+ try{parentPort.postMessage({key,body:JSON.stringify(lookup(id))})}
+ catch(e){console.error(e);parentPort.postMessage({key,body:'{}'})}
+ })
+}

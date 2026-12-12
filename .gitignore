@@ -1,0 +1,13 @@
+cache/
+desktop/build/
+dist/
+
+# Local exports, screenshots and legacy design documents
+/*.png
+/requirements*.html
+/document.cjs
+*.mjlog
+*.mjlog.gz
+.env
+.env.*
+node_modules/
