@@ -1,0 +1,106 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="兔兔 · 安装向导" Width="864" Height="520" WindowStyle="None" AllowsTransparency="True"
+ Background="Transparent" ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
+ FontFamily="Microsoft YaHei UI" Foreground="White" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+ <Window.Resources>
+  <Style TargetType="Button">
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="FontFamily" Value="Microsoft YaHei UI"/>
+   <Setter Property="Background" Value="#7620223A"/>
+   <Setter Property="Foreground" Value="White"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+    <Grid>
+     <Border Name="surface" CornerRadius="10" Background="{TemplateBinding Background}"/>
+     <Border Name="glow" CornerRadius="10" Background="White" Opacity="0"/>
+     <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+    </Grid>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="glow" Property="Opacity" Value="0.18"/></Trigger>
+     <Trigger Property="IsPressed" Value="True"><Setter TargetName="glow" Property="Background" Value="#300E24"/><Setter TargetName="glow" Property="Opacity" Value="0.18"/></Trigger>
+     <Trigger Property="IsEnabled" Value="False"><Setter TargetName="surface" Property="Opacity" Value="0.55"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+ </Window.Resources>
+ <Viewbox Stretch="Uniform">
+ <Grid Width="864" Height="520" Name="Frame" Background="#1B1931">
+  <Grid.Clip><RectangleGeometry Rect="0,0,864,520" RadiusX="18" RadiusY="18"/></Grid.Clip>
+  <Canvas ClipToBounds="True"><Image x:Name="Art" Width="1100" Canvas.Left="-12" Canvas.Top="-24" RenderOptions.BitmapScalingMode="HighQuality"/></Canvas>
+  <Rectangle>
+   <Rectangle.Fill><LinearGradientBrush StartPoint="0,0.6" EndPoint="1,0.4">
+    <GradientStop Color="#DC1A1934" Offset="0"/><GradientStop Color="#AB343055" Offset="0.29"/>
+    <GradientStop Color="#002A2848" Offset="0.585"/>
+   </LinearGradientBrush></Rectangle.Fill>
+  </Rectangle>
+  <Rectangle>
+   <Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+    <GradientStop Color="#00171B33" Offset="0.48"/><GradientStop Color="#58171B33" Offset="0.635"/>
+    <GradientStop Color="#ED19192E" Offset="0.795"/><GradientStop Color="#FF17182D" Offset="1"/>
+   </LinearGradientBrush></Rectangle.Fill>
+  </Rectangle>
+  <Grid Name="DragArea" Background="Transparent" Margin="0,0,0,143">
+   <StackPanel Orientation="Horizontal" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="37,29,0,0">
+    <Viewbox Width="31" Height="32">
+     <Canvas Width="40" Height="41">
+      <Path Fill="#FFFFF4E2" Data="M 10,18 C 6,8 7,1 11,1 C 15,1 18,11 19,15 L 22,15 C 24,6 28,-1 32,1 C 37,4 32,14 30,18 C 42,24 41,40 20,40 C -1,40 -2,24 10,18 Z"/>
+      <Ellipse Width="3" Height="5" Canvas.Left="12" Canvas.Top="25" Fill="#4C3F61"/><Ellipse Width="3" Height="5" Canvas.Left="25" Canvas.Top="25" Fill="#4C3F61"/>
+      <Ellipse Width="5" Height="3" Canvas.Left="6" Canvas.Top="29" Fill="#FCB2AF"/><Ellipse Width="5" Height="3" Canvas.Left="29" Canvas.Top="29" Fill="#FCB2AF"/>
+     </Canvas>
+    </Viewbox>
+    <TextBlock VerticalAlignment="Center" Margin="10,2,0,0" FontFamily="Segoe UI" FontWeight="Bold" FontSize="17" Foreground="#FFF3E3" Text="T U T U"/>
+    <Border Margin="14,7,0,5" Width="1" Background="#66FFFFFF"/>
+    <TextBlock Margin="14,1,0,0" VerticalAlignment="Center" FontSize="13" Foreground="#F3EBFB" Text="安装向导"/>
+   </StackPanel>
+   <StackPanel HorizontalAlignment="Left" VerticalAlignment="Center" Margin="48,42,0,0">
+    <Grid HorizontalAlignment="Left">
+     <TextBlock Text="兔兔" FontSize="82" FontWeight="Bold" Foreground="#FFFFF7EA">
+      <TextBlock.Effect><DropShadowEffect BlurRadius="24" Color="#281732" Opacity=".24" ShadowDepth="4"/></TextBlock.Effect>
+     </TextBlock>
+     <Path Fill="#FFDA9F" Margin="168,3,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Data="M12,0 Q13,11 24,12 Q13,13 12,24 Q11,13 0,12 Q11,11 12,0 M28,22 Q29,27 34,28 Q29,29 28,34 Q27,29 22,28 Q27,27 28,22"/>
+    </Grid>
+    <TextBlock FontSize="25" FontWeight="SemiBold" Margin="3,1,0,0" Text="天凤对局查询"/>
+    <StackPanel Orientation="Horizontal" Margin="4,17,0,0">
+     <Rectangle Fill="#FFD394" Height="2" Width="23" Margin="0,0,11,0"/>
+     <TextBlock FontFamily="Segoe UI" FontSize="14" Foreground="#FFEBDF" Text="v1.1.0    /    Windows  x64"/>
+    </StackPanel>
+   </StackPanel>
+  </Grid>
+  <StackPanel Orientation="Horizontal" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="0,20,21,0">
+   <Button x:Name="Minimize" AutomationProperties.Name="最小化" Width="34" Height="34" Margin="0,0,7,0"><Path Stroke="White" StrokeThickness="1.6" Data="M0,0 H13"/></Button>
+   <Button x:Name="Exit" AutomationProperties.Name="关闭" Width="34" Height="34"><Path Stroke="White" StrokeThickness="1.6" Data="M0,0 L12,12 M12,0 L0,12"/></Button>
+  </StackPanel>
+  <Grid VerticalAlignment="Bottom" Height="130" Margin="42,0,42,26">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="36"/><ColumnDefinition Width="210"/></Grid.ColumnDefinitions>
+   <Grid x:Name="Options">
+    <TextBlock Text="安装位置" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Top" Margin="1,10,0,0"/>
+    <Border Background="#672C2C49" BorderThickness="1" BorderBrush="#6ADCDCF0" CornerRadius="10" Height="50" Margin="0,8,0,0">
+     <Grid>
+      <Grid.ColumnDefinitions><ColumnDefinition Width="43"/><ColumnDefinition Width="*"/><ColumnDefinition Width="86"/></Grid.ColumnDefinitions>
+      <Path HorizontalAlignment="Center" VerticalAlignment="Center" Stroke="#FFF1CE" StrokeLineJoin="Round" StrokeThickness="1.5" Data="M1,3 Q1,1 3,1 H8 L11,4 H19 Q21,4 21,6 V15 Q21,17 19,17 H3 Q1,17 1,15 Z M1,7 H21"/>
+      <TextBox x:Name="Location" Grid.Column="1" AutomationProperties.Name="安装位置" Background="Transparent" BorderThickness="0" VerticalContentAlignment="Center" Padding="0,0,8,0" Foreground="White" CaretBrush="White" FontSize="14" MaxLength="220"/>
+      <Border Grid.Column="2" Background="#49FFFFFF" Width="1" Height="20" HorizontalAlignment="Left"/>
+      <Button Grid.Column="2" x:Name="Browse" Background="Transparent" FontSize="14" Foreground="#FFE0AA" FontWeight="SemiBold" Content="浏览…"/>
+     </Grid>
+    </Border>
+    <TextBlock x:Name="Space" Margin="1,0,0,7" VerticalAlignment="Bottom" Foreground="#C8C7DD" FontSize="13" TextTrimming="CharacterEllipsis"/>
+   </Grid>
+   <Grid Name="Result" Visibility="Collapsed">
+    <TextBlock Name="ResultTitle" Text="安装完成" FontWeight="Bold" FontSize="24" VerticalAlignment="Center" Margin="0,0,0,22"/>
+    <TextBlock Name="ResultText" FontSize="13" Foreground="#E1DEEF" VerticalAlignment="Center" Margin="0,43,0,0" TextTrimming="CharacterEllipsis"/>
+   </Grid>
+   <Button x:Name="Install" IsDefault="True" Grid.Column="2" Height="56" Margin="0,8,0,0" Foreground="#433049">
+    <Button.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#FFE9B6" Offset="0"/><GradientStop Color="#FFBD93" Offset="1"/></LinearGradientBrush></Button.Background>
+    <StackPanel Orientation="Horizontal"><TextBlock Name="ActionLabel" FontWeight="Bold" FontSize="19" Text="立即安装"/><Path Stroke="#49334C" StrokeThickness="2" StrokeLineJoin="Round" VerticalAlignment="Center" Margin="18,3,0,0" Data="M0,7 H17 M10,0 L17,7 L10,14"/></StackPanel>
+   </Button>
+   <Grid Grid.ColumnSpan="3" Name="ProgressArea" Visibility="Collapsed" Margin="0,14,0,0">
+    <TextBlock Name="Phase" FontSize="17" FontWeight="SemiBold" Margin="0,4,0,0"/>
+    <TextBlock Name="Percent" Foreground="#FFE0AB" FontFamily="Segoe UI" FontWeight="Bold" FontSize="19" Margin="0,0,0,0" HorizontalAlignment="Right"/>
+    <Border Height="8" Background="#42FFFFFF" CornerRadius="4"><Border Name="Fill" Width="0" CornerRadius="4" HorizontalAlignment="Left" Background="#FFCE99"/></Border>
+    <TextBlock Name="ProgressPath" VerticalAlignment="Bottom" Margin="0,0,0,12" Foreground="#D1CEE7" FontSize="13" TextTrimming="CharacterEllipsis"/>
+   </Grid>
+  </Grid>
+  <Border BorderThickness="1" BorderBrush="#36FFFFFF" CornerRadius="18" IsHitTestVisible="False"/>
+ </Grid>
+ </Viewbox>
+</Window>

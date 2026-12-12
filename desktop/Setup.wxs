@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
- <Product Id="*" Name="兔兔 · 天凤对局查询" Language="2052" Codepage="936" Version="1.0.0" Manufacturer="兔兔" UpgradeCode="90C4993F-FC69-462C-8DE8-79323AD51126">
-  <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited" Platform="x64" SummaryCodepage="936" Description="兔兔 · 天凤对局查询 1.0.0"/>
+ <Product Id="*" Name="兔兔 · 天凤对局查询" Language="2052" Codepage="936" Version="1.1.0" Manufacturer="兔兔" UpgradeCode="90C4993F-FC69-462C-8DE8-79323AD51126">
+  <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited" Platform="x64" SummaryCodepage="936" Description="兔兔 · 天凤对局查询 1.1.0"/>
   <MajorUpgrade DowngradeErrorMessage="已经安装了更高版本的兔兔。" />
   <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
   <Icon Id="TutuIcon.exe" SourceFile="build/Tutu.ico"/>
   <Property Id="ARPPRODUCTICON" Value="TutuIcon.exe"/>
+  <Property Id="INSTALLFOLDER" Secure="yes"/>
   <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
   <Condition Message="请使用 64 位 Windows 系统。">Installed OR VersionNT64</Condition>
   <Directory Id="TARGETDIR" Name="SourceDir">
@@ -22,6 +23,7 @@
   <DirectoryRef Id="INSTALLFOLDER">
    <Component Id="Main" Guid="4CE9B259-DC0B-497B-920B-B8C3AE77B523" Win64="yes">
     <RegistryValue Root="HKCU" Key="Software\TuTuTenhou" Name="Version" Value="[ProductVersion]" Type="string" KeyPath="yes" />
+    <RegistryValue Root="HKCU" Key="Software\TuTuTenhou" Name="InstallDir" Value="[INSTALLFOLDER]" Type="string" />
     <File Id="AppExe" Source="build/app/Tutu.exe"/>
     <File Id="Engine" Source="build/app/node.exe"/>
     <File Id="Srv" Source="build/app/server.mjs"/>
@@ -53,8 +55,6 @@
   </Feature>
   <UI>
    <UIRef Id="WixUI_InstallDir"/>
-   <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Order="20">NOT Installed AND NOT PATCH</Publish>
-   <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="20">NOT Installed AND NOT PATCH</Publish>
   </UI>
  </Product>
 </Wix>

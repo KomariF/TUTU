@@ -56,6 +56,7 @@ if($LASTEXITCODE){throw 'C# compilation failed'}
 if(Test-Path Setup.wxs){
  & "$wix/candle.exe" -nologo -arch x64 -out build/Setup.wixobj Setup.wxs
  if($LASTEXITCODE){throw 'WiX compiler failed'}
- & "$wix/light.exe" -nologo -ext WixUIExtension -cultures:zh-cn -sval -spdb -out ../dist/TuTu-1.0.0-x64.msi build/Setup.wixobj
+ & "$wix/light.exe" -nologo -ext WixUIExtension -cultures:zh-cn -sval -spdb -out build/TuTu-1.1.0-x64.msi build/Setup.wixobj
  if($LASTEXITCODE){throw 'WiX linker failed'}
 }
+& "$PSScriptRoot/Package.ps1"
