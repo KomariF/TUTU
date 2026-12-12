@@ -25,6 +25,7 @@ $('form').onsubmit=e=>{e.preventDefault();const id=$('input').value.trim();if(id
 el('home').onclick=()=>query('')
 async function query(id){
  const ticket=++seq
+ refreshState(false,'')
  $('input').value=id
  el('results').hidden=true
  el('status').textContent='正在查询…'
@@ -47,9 +48,57 @@ async function query(id){
  el('name').textContent=data.id
  el('avatar').textContent=Array.from(data.id)[0]
  el('range').textContent=range()
- el('month').innerHTML='<option value="">全部月份</option>'+months().map(m=>'<option>'+m+'</option>').join('')
+ fillMonths()
  saved();reset();tab(data.rows.length?0:3)
  }catch(e){if(ticket===seq)el('status').innerHTML='查询失败，请检查本地服务。 <button id="retry">重试</button>';if(ticket===seq)el('retry').onclick=()=>query(id)}
+}
+function fillMonths(){
+ const prev=el('month').value
+ const options=months()
+ el('month').innerHTML='<option value="">全部月份</option>'+options.map(m=>'<option>'+m+'</option>').join('')
+ if(options.includes(prev))el('month').value=prev
+}
+function refreshState(busy,note,warn=false){
+ el('refresh').disabled=busy
+ el('refresh').querySelector('span').textContent=busy?'刷新中':'刷新'
+ el('refreshNote').classList.toggle('warn',warn)
+ el('refreshNote').textContent=note
+}
+el('refresh').onclick=async()=>{
+ const ticket=seq,id=data.id,oldCount=data.rows.length
+ refreshState(true,'正在同步近期日志，现有战绩仍可查看…')
+ try{
+  async function syncState(method){
+   const res=await fetch('/refresh',{method,signal:AbortSignal.timeout(12000)})
+   if(!res.ok)throw Error('sync')
+   return res.json()
+  }
+  let state=await syncState('POST')
+  const queued=/^\d{6}$/.test(state.active)
+  const start=Date.now()
+  let pending=queued
+  while(state.busy&&ticket===seq&&Date.now()-start<120000){
+   await new Promise(resolve=>setTimeout(resolve,1000))
+   if(ticket!==seq)return
+   state=await syncState('GET')
+   if(!state.busy&&pending&&ticket===seq){pending=false;state=await syncState('POST')}
+  }
+  if(ticket!==seq)return
+  const response=await fetch('/api?id='+encodeURIComponent(id),{signal:AbortSignal.timeout(60000)})
+  const next=await response.json()
+  if(ticket!==seq)return
+  if(!response.ok||next.id!==id||!next.hours?.length||!Array.isArray(next.rows))throw Error('data')
+  data=next
+  el('range').textContent=range()
+  el('status').textContent=data.rows.length?'':'当前玩家暂无对局。'
+  fillMonths()
+  render()
+  if(tabs[1].classList.contains('on'))monthly()
+  const diff=data.rows.length-oldCount
+  const result=diff>0?'新增 '+diff+' 场对局':'共 '+data.rows.length+' 场对局'
+  refreshState(false,state.busy?'仍在同步，已显示当前可用战绩。请稍后再刷新。':
+   state.failed?'联网同步未完成，已重新查询本地记录。'+result:'已刷新 · '+result+'。天凤数据按 20 分钟间隔检查。',state.failed)
+ }catch{if(ticket===seq)refreshState(false,'刷新失败，已保留上次战绩。请检查本地服务后重试。',true)}
 }
 el('month').onchange=render;function reset(){el('month').value='';filters.forEach(x=>x.value='');desc=true;render()}
 el('clear').onclick=reset
@@ -85,3 +134,36 @@ el('list').onclick=e=>{
  if(r)show('<h3>'+type(r)+'</h3>'+r.time+' JST · '+r.minutes+' 分钟'+(r.log?replay(r.log):'')+'<p>规则代码　'+esc(r.rule)+'</p>'+r.players.map(([id,s],i)=>'<button class="item" '+(id==='NoName'?'disabled':'data-user="'+esc(id)+'"')+'>'+(i+1)+' 位　'+esc(id)+(id===data.id?'（当前）':'')+'<b class="'+color(s)+'">'+score(s)+'</b></button>').join('')+'<small>点击玩家名称可查询其日志</small>')
 }
 
+
+// Desktop messages carry status only. Release URLs and file paths stay in the native updater.
+if(window.chrome?.webview){
+ const bridge=window.chrome.webview
+ const check=el('checkUpdate'),box=el('updateBox'),action=el('updateAction'),bar=el('updateProgress')
+ check.hidden=false
+ check.onclick=()=>bridge.postMessage('check-update')
+ el('hideUpdate').onclick=()=>{box.hidden=true}
+ bridge.addEventListener('message',({data:m})=>{
+  if(m?.type!=='update')return
+  if(m.state==='quiet')return
+  const closed=box.hidden&&m.state==='download'&&bar.value>0
+  const next=m.version?' v'+m.version:''
+  const labels={
+   checking:['正在检查新版本…','当前版本 v'+m.current],
+   latest:['已是最新版本','当前版本 v'+m.current],
+   available:['发现新版兔兔'+next,'约 '+m.mb+' MB · 下载后可一键安装并重启，保留战绩和设置。','下载更新','download-update'],
+   download:['正在下载'+next+' · '+m.percent+'%','下载期间可继续查询战绩。'],
+   ready:['更新已就绪'+next,'已通过 SHA-256 校验。安装将关闭兔兔，完成后自动重启。','安装并重启','apply-update'],
+   failed:['更新未完成',m.detail,'重试','check-update']
+  }
+  const view=labels[m.state]
+  if(!view)return
+  el('updateTitle').textContent=view[0];el('updateDetail').textContent=view[1]
+  action.hidden=!view[2];action.textContent=view[2]||''
+  action.disabled=false
+  action.onclick=()=>{action.disabled=true;bridge.postMessage(view[3])}
+  bar.hidden=m.state!=='download';bar.value=m.percent||0
+  check.textContent=m.state==='available'||m.state==='ready'?'有新版本':'检查更新'
+  if(!closed)box.hidden=false
+ })
+ bridge.postMessage('update-status')
+}

@@ -38,3 +38,24 @@ article button[data-user]:not(.item){display:block;padding:9px 0;width:100%;bord
  #currentPt button{gap:12px;font-size:14px}
  #stats .chart{width:100%;padding:12px 16px 0}
 }
+
+.logTitle{display:flex;gap:12px;align-items:center;margin-right:auto}
+.logs .logTitle h3{width:auto;margin:0;white-space:nowrap}
+#refresh{display:inline-flex;align-items:center;gap:4px;padding:6px 10px;background:#effaf7;color:var(--green);font-size:13px;font-weight:600;border-radius:8px;white-space:nowrap;border:1px solid #d1ede5}
+#refresh:hover{background:#dff5ee}
+#refresh:disabled{opacity:.75;cursor:wait}
+#refresh:disabled svg{animation:turn 1s linear infinite}
+@keyframes turn{to{transform:rotate(360deg)}}
+#refreshNote:not(:empty){font-size:13px;color:#426b65;margin:-6px 24px 14px}
+#refreshNote.warn{color:#965e25}
+#checkUpdate{margin-left:auto;color:#b4efda}
+#checkUpdate:not([hidden])+#info{margin-left:0}
+#updateBox:not([hidden]){display:flex;align-items:center;gap:15px;margin-top:18px;padding:14px 19px;border-radius:12px;color:#154e43;background:#e2f5ef;border:1px solid #bae8da}
+#updateBox>div{flex:1}
+#updateDetail{font-size:13px;color:#496c66;line-height:1.6}
+#updateProgress{accent-color:var(--green);height:9px;width:min(390px,100%)}
+#updateAction{padding:9px 16px;background:var(--green);color:white;border-radius:8px}
+#hideUpdate{font-size:22px}
+@media(max-width:830px){.logTitle{width:100%;margin-bottom:6px}.logs .bar{flex-wrap:wrap}#refreshNote:not(:empty){margin:0 12px 12px}header .wrap{gap:12px}}
+@media(max-width:600px){#checkUpdate{font-size:0}#checkUpdate::before{content:"更新";font-size:12px}header .wrap{gap:7px}#updateBox:not([hidden]){padding:10px;gap:7px}#updateAction{padding:8px}}
+@media(prefers-reduced-motion:reduce){#refresh:disabled svg{animation:none}}
