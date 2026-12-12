@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
- <Product Id="*" Name="兔兔 · 天凤对局查询" Language="2052" Codepage="936" Version="1.2.0" Manufacturer="兔兔" UpgradeCode="90C4993F-FC69-462C-8DE8-79323AD51126">
-  <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited" Platform="x64" SummaryCodepage="936" Description="兔兔 · 天凤对局查询 1.2.0"/>
+ <Product Id="*" Name="兔兔 · 天凤对局查询" Language="2052" Codepage="936" Version="1.3.1" Manufacturer="兔兔" UpgradeCode="90C4993F-FC69-462C-8DE8-79323AD51126">
+  <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited" Platform="x64" SummaryCodepage="936" Description="兔兔 · 天凤对局查询 1.3.1"/>
   <MajorUpgrade DowngradeErrorMessage="已经安装了更高版本的兔兔。" />
   <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
   <Icon Id="TutuIcon.exe" SourceFile="build/Tutu.ico"/>
@@ -27,6 +27,7 @@
     <File Id="AppExe" Source="build/app/Tutu.exe"/>
     <File Id="Engine" Source="build/app/node.exe"/>
     <File Id="Srv" Source="build/app/server.mjs"/>
+    <File Id="WatchSource" Source="build/app/watch.mjs"/>
     <File Id="Sync" Source="build/app/sync.mjs"/>
     <File Id="TutuLicense" Source="build/app/LICENSE.txt"/>
     <File Id="Core" Source="build/app/Microsoft.Web.WebView2.Core.dll"/>
@@ -46,6 +47,8 @@
     <File Id="Index" Source="build/app/public/index.html"/>
     <File Id="View" Source="build/app/public/app.js"/>
     <File Id="Analysis" Source="build/app/public/analysis.js"/>
+    <File Id="WatchUI" Source="build/app/public/watch.js"/>
+    <File Id="WatchCSS" Source="build/app/public/watch.css"/>
     <File Id="CSS" Source="build/app/public/style.css"/>
     <RemoveFolder Id="RemoveAssets" On="uninstall"/>
    </Component>

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -65,7 +65,7 @@ internal sealed class UpdatePackage {
     }
     internal static HttpClient Client() {
         var client=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false});
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("TuTuTenhou/1.2.0");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("TuTuTenhou/1.3.1");
         return client;
     }
     internal static async Task<UpdatePackage> Latest(HttpClient client,Version current,CancellationToken ct) {
