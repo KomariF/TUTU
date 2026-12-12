@@ -13,12 +13,12 @@ if(isMainThread){
  const pending=new Map()
  let ticket=0
  worker.on('message',({key,body})=>{pending.get(key)?.end(body);pending.delete(key)})
- let active='',message='',job
+ let active='',message='',job,lastError=false
  function sync(argument,label){
-  active=label;message=''
+  active=label;message='';lastError=false
   job=spawn(process.execPath,[root+'sync.mjs',argument],{windowsHide:true,stdio:'ignore'})
-  job.on('error',()=>{message='无法启动同步';active=''})
-  job.on('exit',code=>{message=active+(code?' 同步中断，已保留成功文件，请重试':' 同步完成，请重新查询');active=''})
+  job.on('error',()=>{lastError=true;message='无法启动同步';active=''})
+  job.on('exit',code=>{lastError=code!==0;message=active+(lastError?' 同步中断，已保留成功文件，请重试':' 同步完成，请重新查询');active=''})
  }
  function archives(){
  const options=new Set()
@@ -33,6 +33,15 @@ if(isMainThread){
  const server=createServer((req,res)=>{
  if(desktop&&req.headers.host!=='127.0.0.1:'+server.address().port){res.writeHead(403);return res.end()}
  const url=new URL(req.url,'http://localhost')
+ if(url.pathname==='/refresh'){
+  res.setHeader('Content-Type','application/json; charset=utf-8')
+  res.setHeader('Cache-Control','no-store')
+  if(req.method==='POST'){
+   if(req.headers.origin!=='http://127.0.0.1:'+server.address().port){res.writeHead(403);return res.end('{}')}
+   if(!active&&!syncing())sync('43','近期数据')
+  }
+  return res.end(JSON.stringify({busy:!!active||syncing(),active,failed:lastError}))
+ }
  if(url.pathname==='/archive'){
  res.setHeader('Content-Type','application/json; charset=utf-8')
  res.setHeader('Cache-Control','no-store')

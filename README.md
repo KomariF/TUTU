@@ -2,17 +2,23 @@
 
 输入天凤玩家 ID，查看对局日志、月度战绩和四麻、三麻的升段进度。
 
-**[下载安装包 · Windows 10 / 11（64 位）](https://github.com/KomariF/TUTU/releases/download/v1.1.1/TuTu-Setup-1.1.1-x64.exe)**　v1.1.1　[版本说明](https://github.com/KomariF/TUTU/releases/tag/v1.1.1)
+**[下载安装包 · Windows 10 / 11（64 位）](https://github.com/KomariF/TUTU/releases/download/v1.2.0/TuTu-Setup-1.2.0-x64.exe)**　v1.2.0　[版本说明](https://github.com/KomariF/TUTU/releases/tag/v1.2.0)
 
 ## 三步安装
 
-1. 双击下载的 `TuTu-Setup-1.1.1-x64.exe`。
+1. 双击下载的 `TuTu-Setup-1.2.0-x64.exe`。
 2. 点击「立即安装」。想装到其他盘，先点「浏览」选择文件夹。
 3. 点击「启动兔兔」，输入完整的天凤玩家 ID，点「查询」。
 
 下次双击桌面的「兔兔」即可打开。安装包已内置 Node.js。首次启动请联网，兔兔会从天凤官方站点同步最近 43 天的日志。同步后可离线查询已缓存的对局。
 
-> 安装包未签名，Windows 可能显示「未知发布者」。可在[发布页](https://github.com/KomariF/TUTU/releases/tag/v1.1.1)核对 SHA-256。如果提示缺少 WebView2，请安装 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。
+> 安装包未签名，Windows 可能显示「未知发布者」。可在[发布页](https://github.com/KomariF/TUTU/releases/tag/v1.2.0)核对 SHA-256。如果提示缺少 WebView2，请安装 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。
+
+## 刷新战绩与更新软件
+
+- **刷新战绩**　在「对局日志」标题旁点「刷新」，兔兔会同步近期日志并重新查询当前玩家，保留筛选条件和排序。天凤日志列表至少间隔 20 分钟才会重新获取，刚结束的对局可能稍后才出现。
+- **升级旧版**　使用 v1.1.1 或更早版本时，请先退出兔兔，手动运行一次上方的 v1.2.0 安装包，沿用原安装目录。
+- **以后在软件内更新**　桌面版启动时及运行期间每 30 分钟检查一次 GitHub 正式版，也可点击「检查更新」。看到提示后点「下载更新」，校验通过后点「安装并重启」。兔兔会自行下载完整安装包，保留本地战绩和设置。
 
 ## 使用提示
 
@@ -46,7 +52,11 @@ node server.mjs
 | [Microsoft.Web.WebView2 1.0.4370.26](https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.4370.26/microsoft.web.webview2.1.0.4370.26.nupkg) | 按 ZIP 解压到 `webview/`，该目录下应有 `lib/` |
 | [WiX 3.14.1](https://api.nuget.org/v3-flatcontainer/wix/3.14.1/wix.3.14.1.nupkg) | 按 ZIP 解压到 `wix/`，该目录下应有 `tools/` |
 
-如需自定义安装封面，可将自己有权使用的 PNG 插画放在 `desktop/build/hero.png`，推荐使用 16∶9 横图。然后在项目根目录运行 `pwsh -File ./desktop/Build.ps1`。脚本会生成 `dist/TuTu-Setup-1.1.1-x64.exe`。构建不读取本机对局缓存，安装包不附带天凤日志或牌谱索引。安装向导支持手动填写路径，也可浏览并选择上级目录。自定义路径只影响程序文件，日志、收藏和段位校准保存在用户数据目录中。
+如需自定义安装封面，可将自己有权使用的 PNG 插画放在 `desktop/build/hero.png`，推荐使用 16∶9 横图。然后在项目根目录运行 `pwsh -File ./desktop/Build.ps1`。脚本会生成 `dist/TuTu-Setup-1.2.0-x64.exe`。构建不读取本机对局缓存，安装包不附带天凤日志或牌谱索引。安装向导支持手动填写路径，也可浏览并选择上级目录。自定义路径只影响程序文件，日志、收藏和段位校准保存在用户数据目录中。
+
+## 发布桌面更新
+
+在项目根目录运行 `pwsh -File ./desktop/Test-Update.ps1`，测试版本比较、下载来源和文件校验。正式发布前同步修改应用、安装器与构建脚本的版本号。将 GitHub 最新正式版标记为 `vX.Y.Z`，附上 `TuTu-Setup-X.Y.Z-x64.exe`。更新器只接受本仓库匹配版本的安装包，并按 GitHub 提供的文件大小和 SHA-256 校验。发布后可在 `desktop/` 下运行 `./build/UpdateTest.exe --live` 测试下载与校验，该命令不会安装。
 
 ## 目录
 
