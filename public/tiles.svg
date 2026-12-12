@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 190">
+<defs>
+<linearGradient id="face" x2=".6" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#eeeede"/></linearGradient>
+<linearGradient id="side"><stop stop-color="#096456"/><stop offset="1" stop-color="#36b69a"/></linearGradient>
+<filter id="blur" x="-50%" y="-100%" width="200%" height="300%"><feGaussianBlur stdDeviation="7"/></filter>
+<g id="tile"><rect x="-40" y="-46" width="86" height="115" rx="13" fill="url(#side)"/><rect x="-42" y="-54" width="85" height="114" rx="12" fill="#c9cdbd"/><rect x="-43" y="-57" width="84" height="111" rx="12" fill="url(#face)" stroke="#fff" stroke-width="2"/></g>
+<g id="dot" fill="none" stroke="currentColor"><circle r="14" stroke-width="4"/><circle r="7" stroke-width="6"/></g>
+<path id="leaf" d="M0 0Q17 -36 61 -34Q24 -19 0 0" fill="#62b7a4"/>
+</defs>
+<circle cx="232" cy="107" r="96" fill="#b3ebdc"/>
+<g fill="none" stroke="#fff" opacity=".85" stroke-width="2"><path d="M5 91H146M30 82H118M295 44H407M350 52H383"/><circle cx="232" cy="107" r="86"/></g>
+<g opacity=".75"><use href="#leaf" transform="translate(83 130) rotate(-93)"/><use href="#leaf" transform="translate(93 143) rotate(-55)"/><use href="#leaf" transform="translate(93 143) rotate(48) scale(-1 1)"/><use href="#leaf" transform="translate(334 132) rotate(-22)"/><use href="#leaf" transform="translate(327 141) rotate(20)"/><use href="#leaf" transform="translate(340 148) rotate(48)"/></g>
+<ellipse cx="222" cy="166" rx="141" ry="10" fill="#327869" opacity=".28" filter="url(#blur)"/>
+<g transform="translate(139 99) rotate(-17) skewX(-4)"><use href="#tile"/><use href="#dot" x="-19" y="-25" color="#20645e"/><use href="#dot" x="17" y="24" color="#20645e"/><use href="#dot" color="#dc5344"/></g>
+<g transform="translate(296 95) rotate(17) skewX(4)"><use href="#tile"/><text text-anchor="middle" y="24" font-family="KaiTi,serif" font-size="70" font-weight="bold" fill="#078967">發</text></g>
+<g transform="translate(218 87) rotate(-3) scale(1.12)"><use href="#tile"/><path fill="none" stroke="#d4463d" stroke-width="9" stroke-linejoin="round" d="M-25 14V-19H24V13M-25 7H24M0 -40V39"/></g>
+</svg>
