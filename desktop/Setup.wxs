@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+ <Product Id="*" Name="兔兔 · 天凤对局查询" Language="2052" Codepage="936" Version="1.0.0" Manufacturer="兔兔" UpgradeCode="90C4993F-FC69-462C-8DE8-79323AD51126">
+  <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited" Platform="x64" SummaryCodepage="936" Description="兔兔 · 天凤对局查询 1.0.0"/>
+  <MajorUpgrade DowngradeErrorMessage="已经安装了更高版本的兔兔。" />
+  <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+  <Icon Id="TutuIcon.exe" SourceFile="build/Tutu.ico"/>
+  <Property Id="ARPPRODUCTICON" Value="TutuIcon.exe"/>
+  <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
+  <Condition Message="请使用 64 位 Windows 系统。">Installed OR VersionNT64</Condition>
+  <Directory Id="TARGETDIR" Name="SourceDir">
+   <Directory Id="DesktopFolder" />
+   <Directory Id="ProgramMenuFolder" />
+   <Directory Id="LocalAppDataFolder">
+    <Directory Id="Apps" Name="Programs">
+     <Directory Id="INSTALLFOLDER" Name="TuTuTenhou">
+      <Directory Id="Assets" Name="public"/>
+     </Directory>
+    </Directory>
+   </Directory>
+  </Directory>
+  <DirectoryRef Id="INSTALLFOLDER">
+   <Component Id="Main" Guid="4CE9B259-DC0B-497B-920B-B8C3AE77B523" Win64="yes">
+    <RegistryValue Root="HKCU" Key="Software\TuTuTenhou" Name="Version" Value="[ProductVersion]" Type="string" KeyPath="yes" />
+    <File Id="AppExe" Source="build/app/Tutu.exe"/>
+    <File Id="Engine" Source="build/app/node.exe"/>
+    <File Id="Srv" Source="build/app/server.mjs"/>
+    <File Id="Sync" Source="build/app/sync.mjs"/>
+    <File Id="Seed" Source="build/app/logs.zip"/>
+    <File Id="Core" Source="build/app/Microsoft.Web.WebView2.Core.dll"/>
+    <File Id="Forms" Source="build/app/Microsoft.Web.WebView2.WinForms.dll"/>
+    <File Id="Loader" Source="build/app/WebView2Loader.dll"/>
+    <File Id="NodeLicense" Source="build/app/Node-LICENSE.txt"/>
+    <File Id="WebLicense" Source="build/app/WebView2-LICENSE.txt"/>
+    <File Id="WebNotice" Source="build/app/WebView2-NOTICE.txt"/>
+    <Shortcut Id="StartShortcut" Directory="ProgramMenuFolder" Name="兔兔 · 天凤对局查询" Target="[#AppExe]" WorkingDirectory="INSTALLFOLDER" Icon="TutuIcon.exe"/>
+    <Shortcut Id="DesktopShortcut" Directory="DesktopFolder" Name="兔兔" Target="[#AppExe]" WorkingDirectory="INSTALLFOLDER" Icon="TutuIcon.exe"/>
+    <RemoveFolder Id="RemoveMain" On="uninstall"/>
+   </Component>
+  </DirectoryRef>
+  <DirectoryRef Id="Assets">
+   <Component Id="Frontend" Guid="55ADC4ED-8381-48B4-8208-19B7D6B78131" Win64="yes">
+    <RegistryValue Root="HKCU" Key="Software\TuTuTenhou" Name="Web" Value="[ProductVersion]" Type="string" KeyPath="yes" />
+    <File Id="Index" Source="build/app/public/index.html"/>
+    <File Id="View" Source="build/app/public/app.js"/>
+    <File Id="Analysis" Source="build/app/public/analysis.js"/>
+    <File Id="CSS" Source="build/app/public/style.css"/>
+    <RemoveFolder Id="RemoveAssets" On="uninstall"/>
+   </Component>
+  </DirectoryRef>
+  <Feature Id="Complete" Title="兔兔" Level="1">
+   <ComponentRef Id="Main"/><ComponentRef Id="Frontend"/>
+  </Feature>
+  <UI>
+   <UIRef Id="WixUI_InstallDir"/>
+   <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Order="20">NOT Installed AND NOT PATCH</Publish>
+   <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="20">NOT Installed AND NOT PATCH</Publish>
+  </UI>
+ </Product>
+</Wix>
