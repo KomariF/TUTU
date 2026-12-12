@@ -14,15 +14,42 @@ function range(){
 }
 el('info').onclick=()=>show('<h3>数据说明</h3>'+range()+'<p>天凤官方公开段位战日志，按日本时间记录。部分日期可能缺失，月度战绩可查覆盖详情。仅查询本地已同步的文件，不含私房、匿名 NoName 和无法区分的同名记录。</p><p>得分为日志记录的单局成绩，并非段位 PT。平均顺位越低越好。一位率为第一名次数除以当前筛选场数。走势从左到右由旧到新，位置越高代表名次越好。</p><a href="https://tenhou.net/sc/raw/" target="_blank" rel="noopener">官方日志与使用说明 ↗</a>')
 function buttons(ids){return ids.map(id=>'<button data-user="'+esc(id)+'">'+esc(id)+'</button>').join('')}
+const recentKey='tutu.recentPlayers', recentLimit=6
+function readRecent(){
+ try{
+  const stored=JSON.parse(localStorage.getItem(recentKey)||'[]')
+  if(Array.isArray(stored))return [...new Set(stored.filter(id=>typeof id==='string'&&id.trim()&&id.length<=60))].slice(0,recentLimit)
+ }catch{}
+ return []
+}
+let recentPlayers=readRecent()
+function renderRecent(){
+ el('recentPlayers').innerHTML=buttons(recentPlayers)||'<span>暂无记录</span>'
+ el('clearRecent').hidden=!recentPlayers.length
+}
+function setRecent(ids){
+ recentPlayers=ids.slice(0,recentLimit)
+ try{
+  if(recentPlayers.length)localStorage.setItem(recentKey,JSON.stringify(recentPlayers))
+  else localStorage.removeItem(recentKey)
+ }catch{} // Keep the current session usable if persistent storage is full.
+ renderRecent()
+}
+el('clearRecent').onclick=()=>{
+ show('<h3>清空查询历史？</h3><p>只移除本机的查询记录，收藏、战绩和 PT 校准不会改变。</p><button id="cancelRecent">取消</button><button id="confirmRecent">确认清空</button>')
+ el('cancelRecent').onclick=()=>modal.close()
+ el('confirmRecent').onclick=()=>{setRecent([]);modal.close();$('#lookup form input').focus()}
+}
+renderRecent()
 el('favorites').onclick=()=>show('<h3>收藏玩家</h3>'+(buttons(fav)||'在查询结果中点击 ☆ 收藏，玩家将保存在此浏览器。'))
 document.addEventListener('click',e=>{
  const id=e.target.dataset.user
- if(id){modal.close();query(id)}
+ if(id){modal.close();leaveLobby();query(id)}
 })
 function saved(){el('save').textContent=fav.includes(data.id)?'★ 已收藏':'☆ 收藏'}
 el('save').onclick=()=>{fav=fav.includes(data.id)?fav.filter(x=>x!==data.id):[data.id,...fav];localStorage.setItem('fav',JSON.stringify(fav));saved()}
 $('form').onsubmit=e=>{e.preventDefault();const id=$('input').value.trim();if(id)query(id);else $('input').value=''}
-el('home').onclick=()=>query('')
+el('home').onclick=()=>{if(el('lookup').hidden)leaveLobby();else query('')}
 async function query(id){
  const ticket=++seq
  refreshState(false,'')
@@ -34,7 +61,6 @@ async function query(id){
  const next=await res.json();if(!next.rows)throw Error('invalid response')
  if(ticket!==seq)return
  data=next
- el('examples').innerHTML=data.examples.length?'试试查询'+buttons(data.examples):''
  if(!data.hours.length){
   const state=await (await fetch('/archive')).json()
   if(ticket!==seq)return
@@ -44,6 +70,8 @@ async function query(id){
  }
  el('status').textContent=data.rows.length?'':range()+'。未找到匹配记录，请核对完整 ID 或检查收录范围。'
  if(!data.id)return
+ // Startup, failed searches and background refreshes must not add history.
+ if(id&&data.id===id&&data.rows.length)setRecent([id,...recentPlayers.filter(other=>other!==id)])
  el('results').hidden=false
  el('name').textContent=data.id
  el('avatar').textContent=Array.from(data.id)[0]
@@ -167,3 +195,4 @@ if(window.chrome?.webview){
  })
  bridge.postMessage('update-status')
 }
+

@@ -1,0 +1,60 @@
+#lobby{margin:24px 0}
+.wg-head{border-radius:18px;background:linear-gradient(110deg,#e4f6f0,#d0f0e9);padding:24px 30px;margin-bottom:18px}
+.wg-flex,.wg-join,#wg-settings label,.wg-row{display:flex;align-items:center;gap:12px}
+.wg-flex{flex-wrap:wrap}
+.wg-head h1{margin:0;font-size:26px}
+.wg-delay,#wg-clock,.wg-caption{color:#547277;font-size:13px}
+.wg-btn{border:1px solid #d6e5e4;background:white;border-radius:8px;padding:8px 14px;color:#196555}
+#wg-config,#wg-clock,#wg-reset,#wg-saved button:last-child{margin-left:auto}
+#wg-search{max-width:690px;margin:18px 0 12px}
+#wg-pins{font-size:13px;color:#536e73;gap:9px 18px;overflow-wrap:anywhere}
+#wg-pins button,#wg-reset,#wg-msg button{color:var(--green);overflow-wrap:anywhere}
+.wg-panel{background:white;border-radius:16px;border:1px solid #e1e8e9}
+.wg-summary,.wg-filters{padding:17px 22px}
+.wg-filters{background:#f5f9f9;border-block:1px solid var(--line);gap:10px}
+.wg-filters label,#wg-settings label{display:flex;align-items:center;gap:6px;cursor:pointer}
+#wg-settings label{padding:10px 0}
+.wg-filters input,#wg-settings input{flex:none;accent-color:var(--green);width:16px;height:16px}
+#wg-msg:not(:empty){padding:16px 22px;color:#395b61;background:#edf9f6;overflow-wrap:anywhere}
+#wg-msg button{padding-left:12px}
+.wg-row{padding:12px 22px;border-bottom:1px solid var(--line);gap:22px}
+.wg-rule{width:116px}
+.wg-row span{display:block;color:#647780;font-size:12px;font-weight:400;margin-top:6px}
+.wg-players{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));flex:1;gap:6px}
+.wg-person{text-align:left;padding:9px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:8px}
+.wg-person:hover{background:#f2faf8}
+.wg-lit{background:#dff6ee;color:#08755f;font-weight:600}
+.wg-join{gap:8px}
+.wg-join select{width:115px;text-overflow:ellipsis}
+.wg-join button{background:var(--green);padding:9px 14px;color:white;border-radius:8px;white-space:nowrap}
+.wg-join button:hover{background:#086558}
+#wg-pages:not(:empty){padding:16px;justify-content:center}
+.wg-caption{text-align:center;margin:17px 0;line-height:1.7}
+#wg-saved{max-height:45vh;overflow:auto;overflow-wrap:anywhere}
+#wg-add{margin:15px 0;max-width:none}
+#wg-toast:not([hidden]){position:fixed;top:78px;right:4%;background:#12333a;color:white;display:flex;align-items:center;gap:14px;max-width:92%;box-shadow:0 8px 40px #143a3c24;border-radius:12px;padding:18px;z-index:5}
+#wg-toast button{color:#7be2c2;white-space:nowrap}
+@media(max-width:960px){
+ .wg-row{display:grid;grid-template-columns:1fr auto;gap:8px;padding:14px}
+ .wg-players{grid-row:2;grid-column:1/-1}
+ .wg-rule{width:auto}
+ .wg-rule span{display:inline;margin-left:8px}
+ header .wrap{gap:16px}
+}
+@media(max-width:710px){
+ header .wrap{height:auto;min-height:58px;flex-wrap:wrap;gap:0 14px;padding:6px 0}
+ header button{height:40px}
+ header strong{margin-right:0}
+ .wg-head{padding:16px}.wg-head h1{font-size:21px}
+ .wg-delay{order:3;width:100%}
+ .wg-summary,.wg-filters{padding:12px;gap:8px}
+ .wg-players{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .wg-rule span{display:block;margin:5px 0 0}
+ #wg-clock{font-size:12px}
+ #wg-search button{padding:10px 13px}
+ .wg-join select{width:92px}
+ .wg-join button{padding:9px}
+ .wg-btn{padding:7px 9px}
+ .wg-summary h3{font-size:16px}
+}
+@media(max-width:390px){.wg-row{grid-template-columns:1fr}.wg-join{grid-row:3;justify-content:end}.wg-join select{flex:1}}
