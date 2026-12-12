@@ -2,17 +2,17 @@
 
 输入天凤玩家 ID，查看对局日志、月度战绩和四麻、三麻的升段进度。
 
-**[下载安装包 · Windows 10 / 11（64 位）](https://github.com/KomariF/TUTU/releases/download/v1.1.0/TuTu-Setup-1.1.0-x64.exe)**　v1.1.0 · 约 90 MB　[版本说明](https://github.com/KomariF/TUTU/releases/tag/v1.1.0)
+**[下载安装包 · Windows 10 / 11（64 位）](https://github.com/KomariF/TUTU/releases/download/v1.1.1/TuTu-Setup-1.1.1-x64.exe)**　v1.1.1　[版本说明](https://github.com/KomariF/TUTU/releases/tag/v1.1.1)
 
 ## 三步安装
 
-1. 双击下载的 `TuTu-Setup-1.1.0-x64.exe`。
+1. 双击下载的 `TuTu-Setup-1.1.1-x64.exe`。
 2. 点击「立即安装」。想装到其他盘，先点「浏览」选择文件夹。
 3. 点击「启动兔兔」，输入完整的天凤玩家 ID，点「查询」。
 
-下次双击桌面的「兔兔」即可打开。安装包已内置 Node.js 和 43 天的公开日志，无需另装 Node.js 或下载源码。
+下次双击桌面的「兔兔」即可打开。安装包已内置 Node.js。首次启动请联网，兔兔会从天凤官方站点同步最近 43 天的日志。同步后可离线查询已缓存的对局。
 
-> 安装包未签名，Windows 可能显示「未知发布者」。可在[发布页](https://github.com/KomariF/TUTU/releases/tag/v1.1.0)核对 SHA-256。如果提示缺少 WebView2，请安装 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。
+> 安装包未签名，Windows 可能显示「未知发布者」。可在[发布页](https://github.com/KomariF/TUTU/releases/tag/v1.1.1)核对 SHA-256。如果提示缺少 WebView2，请安装 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。
 
 ## 使用提示
 
@@ -38,7 +38,7 @@ node server.mjs
 
 ## 构建 Windows x64 安装包
 
-使用 Windows、PowerShell 7 和 .NET Framework 4.8。运行桌面程序需要 Microsoft Edge WebView2 Runtime。先完成日志同步，再将下列依赖放入 `desktop/build/`。
+使用 Windows、PowerShell 7 和 .NET Framework 4.8。运行桌面程序需要 Microsoft Edge WebView2 Runtime。将下列依赖放入 `desktop/build/`。
 
 | 依赖 | 准备方式 |
 | --- | --- |
@@ -46,7 +46,7 @@ node server.mjs
 | [Microsoft.Web.WebView2 1.0.4370.26](https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.4370.26/microsoft.web.webview2.1.0.4370.26.nupkg) | 按 ZIP 解压到 `webview/`，该目录下应有 `lib/` |
 | [WiX 3.14.1](https://api.nuget.org/v3-flatcontainer/wix/3.14.1/wix.3.14.1.nupkg) | 按 ZIP 解压到 `wix/`，该目录下应有 `tools/` |
 
-将安装封面的 PNG 插画放在 `desktop/build/hero.png`，推荐使用 16∶9 横图。然后在项目根目录运行 `pwsh -File ./desktop/Build.ps1`。脚本会把当前缓存中的公开日志及索引打包，生成 `dist/TuTu-Setup-1.1.0-x64.exe`。源码仓库不包含缓存、封面原图、运行时和安装包。安装向导支持手动填写路径，也可浏览并选择上级目录。自定义路径只影响程序文件，日志、收藏和段位校准保存在用户数据目录中。
+如需自定义安装封面，可将自己有权使用的 PNG 插画放在 `desktop/build/hero.png`，推荐使用 16∶9 横图。然后在项目根目录运行 `pwsh -File ./desktop/Build.ps1`。脚本会生成 `dist/TuTu-Setup-1.1.1-x64.exe`。构建不读取本机对局缓存，安装包不附带天凤日志或牌谱索引。安装向导支持手动填写路径，也可浏览并选择上级目录。自定义路径只影响程序文件，日志、收藏和段位校准保存在用户数据目录中。
 
 ## 目录
 
@@ -56,3 +56,10 @@ node server.mjs
 - `check.cjs` 与 `check-v2.cjs` 为早期 Playwright 测试，部分断言依赖特定月份的日志。
 
 </details>
+
+## 开源许可
+
+兔兔的原创代码和文档采用 [MIT 许可证](LICENSE)。你可以使用、修改和分发代码，请保留版权和许可声明。
+
+- **数据**　兔兔是非官方的本地查询工具。天凤日志、牌谱及其索引不属于 MIT 授权范围。请遵守[天凤官方使用说明](https://tenhou.net/sc/raw/)，不要再分发牌谱文件或索引。
+- **素材和依赖**　头像及安装封面插画的权利归原作者所有，不随代码授予使用权。自行发布时请使用已获授权的素材。Node.js、WebView2 和 WiX 分别适用各自的许可证。
