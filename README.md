@@ -1,6 +1,27 @@
 # 兔兔 · 天凤对局查询
 
-在本机按玩家 ID 查询天凤公开段位战日志，查看月度战绩、顺位走势与四麻、三麻升段进度。支持 Windows 桌面版和本地网页版。
+输入天凤玩家 ID，查看对局日志、月度战绩和四麻、三麻的升段进度。
+
+**[下载安装包 · Windows 10 / 11（64 位）](https://github.com/KomariF/TUTU/releases/download/v1.1.0/TuTu-Setup-1.1.0-x64.exe)**　v1.1.0 · 约 90 MB　[版本说明](https://github.com/KomariF/TUTU/releases/tag/v1.1.0)
+
+## 三步安装
+
+1. 双击下载的 `TuTu-Setup-1.1.0-x64.exe`。
+2. 点击「立即安装」。想装到其他盘，先点「浏览」选择文件夹。
+3. 点击「启动兔兔」，输入完整的天凤玩家 ID，点「查询」。
+
+下次双击桌面的「兔兔」即可打开。安装包已内置 Node.js 和 43 天的公开日志，无需另装 Node.js 或下载源码。
+
+> 安装包未签名，Windows 可能显示「未知发布者」。可在[发布页](https://github.com/KomariF/TUTU/releases/tag/v1.1.0)核对 SHA-256。如果提示缺少 WebView2，请安装 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。
+
+## 使用提示
+
+- **补齐对局**　打开「历史数据」，按月同步或导入[天凤年度 ZIP](https://tenhou.net/sc/raw/)。对局按日本时间显示。
+- **校准 PT**　公开日志不含当前 PT。若早期记录不全，点击「当前 PT」填写天凤大厅中的实际数值。
+- **本地数据**　桌面版将日志和设置保存在 `%LOCALAPPDATA%\TuTuTenhou\Data`，与安装路径分开。网页版的收藏和校准记录保存在浏览器中，两者不会自动同步。
+
+<details>
+<summary>开发者说明 · 运行网页版和构建安装包</summary>
 
 ## 运行网页版
 
@@ -15,13 +36,6 @@ node server.mjs
 
 已有缓存时可以只启动服务。要补齐某个月份，请在「历史数据」里选择月份。要导入更早的记录，可将[天凤官方年度 ZIP](https://tenhou.net/sc/raw/) 拖到 `import-year.cmd` 上。
 
-## 数据与 PT
-
-- 对局时间采用日本时间。查询范围受本机日志覆盖情况限制。
-- 公开日志没有玩家的当前 PT。软件按收录的对局估算，缺少早期记录时可点击「当前 PT」校准。筛选对局不会改变升段进度。
-- 网页日志在 `cache/` 中。收藏和段位校准保存在当前浏览器中。
-- 桌面版使用独立的数据目录 `%LOCALAPPDATA%\TuTuTenhou\Data`，不会自动继承浏览器里的收藏或校准记录。
-
 ## 构建 Windows x64 安装包
 
 使用 Windows、PowerShell 7 和 .NET Framework 4.8。运行桌面程序需要 Microsoft Edge WebView2 Runtime。先完成日志同步，再将下列依赖放入 `desktop/build/`。
@@ -32,7 +46,7 @@ node server.mjs
 | [Microsoft.Web.WebView2 1.0.4370.26](https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.4370.26/microsoft.web.webview2.1.0.4370.26.nupkg) | 按 ZIP 解压到 `webview/`，该目录下应有 `lib/` |
 | [WiX 3.14.1](https://api.nuget.org/v3-flatcontainer/wix/3.14.1/wix.3.14.1.nupkg) | 按 ZIP 解压到 `wix/`，该目录下应有 `tools/` |
 
-在项目根目录运行 `pwsh -File ./desktop/Build.ps1`。脚本会把当前缓存中的公开日志及索引打包，生成 `dist/TuTu-1.0.0-x64.msi`。源码仓库不包含缓存、运行时和安装包。
+将安装封面的 PNG 插画放在 `desktop/build/hero.png`，推荐使用 16∶9 横图。然后在项目根目录运行 `pwsh -File ./desktop/Build.ps1`。脚本会把当前缓存中的公开日志及索引打包，生成 `dist/TuTu-Setup-1.1.0-x64.exe`。源码仓库不包含缓存、封面原图、运行时和安装包。安装向导支持手动填写路径，也可浏览并选择上级目录。自定义路径只影响程序文件，日志、收藏和段位校准保存在用户数据目录中。
 
 ## 目录
 
@@ -40,3 +54,5 @@ node server.mjs
 - `server.mjs` 提供本机查询接口，`sync.mjs` 负责下载公开日志。
 - `desktop/` 包含 Windows 窗口、WebView2 集成和 MSI 打包配置。
 - `check.cjs` 与 `check-v2.cjs` 为早期 Playwright 测试，部分断言依赖特定月份的日志。
+
+</details>
