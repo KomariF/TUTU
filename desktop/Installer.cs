@@ -17,11 +17,11 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("兔兔 · 安装向导")]
 [assembly: AssemblyProduct("兔兔")]
-[assembly: AssemblyVersion("1.1.1.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
 
 class Installer {
     const string Key = @"HKEY_CURRENT_USER\Software\TuTuTenhou";
-    const string BuildVersion = "1.1.1";
+    const string BuildVersion = "1.2.0";
     const long MB = 1048576;
     const long Required = 160 * MB;
     readonly string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
@@ -29,6 +29,7 @@ class Installer {
     readonly TextBox location;
     readonly Button primary;
     bool busy, done;
+    bool restartAfterUpgrade;
     string installed;
     T Get<T>(string name) where T:class { return (T)window.FindName(name); }
     static Stream Resource(string name) { return Assembly.GetExecutingAssembly().GetManifestResourceStream(name); }
@@ -79,6 +80,27 @@ class Installer {
         if (File.Exists(Path.Combine(installed,"Tutu.exe")) && !String.IsNullOrEmpty(version)) {
             if(version==BuildVersion) Finish(installed,"已安装兔兔");
             else Get<TextBlock>("ActionLabel").Text="立即更新";
+            string[] args=Environment.GetCommandLineArgs();
+            int pid;Version previous;
+            if(args.Length==3 && args[1]=="--apply-update" && Int32.TryParse(args[2],out pid) && pid>0 &&
+                Version.TryParse(version,out previous) && previous<new Version(BuildVersion)){
+                window.ContentRendered+=async (s,e)=>{
+                    if(busy||done)return;
+                    ShowBusy(true);
+                    ShowProgress(0,"正在等待兔兔退出…");
+                    Get<TextBlock>("ProgressPath").Text=installed;
+                    bool exited=await Task.Run(()=>{
+                        try{using(var process=Process.GetProcessById(pid))return process.WaitForExit(15000);}
+                        catch(ArgumentException){return true;}
+                        catch(InvalidOperationException){return true;}
+                        catch(Win32Exception){return false;}
+                    });
+                    ShowBusy(false);
+                    if(!exited){Alert("请关闭正在运行的兔兔，再点击立即更新。");return;}
+                    restartAfterUpgrade=true;
+                    Start();
+                };
+            }
         }
     }
 
@@ -170,6 +192,7 @@ class Installer {
             ShowProgress(100,"安装完成");
             await Task.Delay(350);
             Finish(path,"安装完成");
+            if(restartAfterUpgrade)Start();
         } catch(Exception ex){
             if(!done)ShowBusy(false);
             Alert(ex is UnauthorizedAccessException?"该目录没有写入权限，请选择个人文件夹或其他可写目录。":ex.Message);
@@ -179,7 +202,7 @@ class Installer {
     public static void RunPackage(string path,IProgress<int> progress) {
         string temp=Path.Combine(Path.GetTempPath(),"Tutu-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(temp);
-        string package=Path.Combine(temp,"TuTu-1.1.1-x64.msi");
+        string package=Path.Combine(temp,"TuTu-1.2.0-x64.msi");
         try {
             using(var source=Resource("Package"))
             using(var output=new FileStream(package,FileMode.CreateNew,FileAccess.Write,FileShare.None)){

@@ -13,9 +13,9 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly: AssemblyTitle("兔兔 · 天凤对局查询")]
 [assembly: AssemblyProduct("兔兔")]
-[assembly: AssemblyVersion("1.1.1.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
 
-sealed class Tutu : Form {
+sealed partial class Tutu : Form {
     const string Title = "兔兔 · 天凤对局查询";
     const string Port = "43741";
     const string Origin = "http://127.0.0.1:" + Port + "/";
@@ -57,7 +57,7 @@ sealed class Tutu : Form {
         Controls.Add(status);
         Controls.Add(browser);
         Shown += Start;
-        FormClosing += delegate { closing = true; StopServer(); };
+        FormClosing += delegate { closing = true; StopUpdates(); StopServer(); };
     }
 
     void StopServer() {
@@ -109,8 +109,11 @@ sealed class Tutu : Form {
                 }
             };
             web.WebMessageReceived += (s,e) => {
-                if (e.Source == Origin && e.WebMessageAsJson == "\"import-year\"" && !importing) SelectArchive();
+                if (e.Source != Origin) return;
+                if (e.WebMessageAsJson == "\"import-year\"" && !importing) SelectArchive();
+                else HandleUpdate(e.WebMessageAsJson);
             };
+            InitUpdates();
             web.Navigate(Origin);
             browser.Focus();
         } catch (Exception ex) {

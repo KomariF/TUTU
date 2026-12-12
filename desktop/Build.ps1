@@ -44,12 +44,12 @@ $frames=foreach($n in $sizes){
 }
 foreach($frame in $frames){$ico.Write([byte[]]$frame)}
 $ico.Dispose();$img.Dispose();$src.Dispose()
-& $csc /nologo /target:winexe /platform:x64 /optimize+ /win32icon:build/Tutu.ico /win32manifest:app.manifest /out:build/app/Tutu.exe /reference:System.IO.Compression.dll,System.IO.Compression.FileSystem.dll /reference:build/app/Microsoft.Web.WebView2.Core.dll /reference:build/app/Microsoft.Web.WebView2.WinForms.dll Tutu.cs
+& $csc /nologo /target:winexe /platform:x64 /optimize+ /win32icon:build/Tutu.ico /win32manifest:app.manifest /out:build/app/Tutu.exe /reference:System.IO.Compression.dll,System.IO.Compression.FileSystem.dll /reference:build/app/Microsoft.Web.WebView2.Core.dll /reference:build/app/Microsoft.Web.WebView2.WinForms.dll /reference:System.Net.Http.dll,System.Web.Extensions.dll Tutu.cs Updates.cs
 if($LASTEXITCODE){throw 'C# compilation failed'}
 if(Test-Path Setup.wxs){
  & "$wix/candle.exe" -nologo -arch x64 -out build/Setup.wixobj Setup.wxs
  if($LASTEXITCODE){throw 'WiX compiler failed'}
- & "$wix/light.exe" -nologo -ext WixUIExtension -cultures:zh-cn -sval -spdb -out build/TuTu-1.1.1-x64.msi build/Setup.wixobj
+ & "$wix/light.exe" -nologo -ext WixUIExtension -cultures:zh-cn -sval -spdb -out build/TuTu-1.2.0-x64.msi build/Setup.wixobj
  if($LASTEXITCODE){throw 'WiX linker failed'}
 }
 & "$PSScriptRoot/Package.ps1"
