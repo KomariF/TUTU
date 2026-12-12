@@ -13,7 +13,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly: AssemblyTitle("兔兔 · 天凤对局查询")]
 [assembly: AssemblyProduct("兔兔")]
-[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.1.1.0")]
 
 sealed class Tutu : Form {
     const string Title = "兔兔 · 天凤对局查询";
@@ -75,7 +75,6 @@ sealed class Tutu : Form {
     async void Start(object sender, EventArgs args) {
         try {
             Directory.CreateDirectory(Path.Combine(home, "cache"));
-            await Task.Run(() => Import(Path.Combine(root, "logs.zip"), true));
             if (closing) return;
             string arguments = "\"" + Path.Combine(root, "server.mjs") + "\" --desktop";
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "--offline") >= 0) arguments += " --offline";
@@ -130,7 +129,7 @@ sealed class Tutu : Form {
             Text = "兔兔 · 正在导入年度日志…";
             try {
                 string path = pick.FileName;
-                int count = await Task.Run(() => Import(path, false));
+                int count = await Task.Run(() => Import(path));
                 if (!closing) MessageBox.Show(this, "已新增 " + count + " 个日志文件。请重新查询玩家。", Title);
             } catch (Exception ex) {
                 if (!closing) MessageBox.Show(this, "导入失败，已保留成功文件。\n" + ex.Message, Title);
@@ -138,15 +137,14 @@ sealed class Tutu : Form {
         }
     }
 
-    int Import(string file, bool seed) {
+    int Import(string file) {
         int count = 0;
         using (var archive = ZipFile.OpenRead(file)) {
             foreach (var entry in archive.Entries) {
                 string name = entry.Name;
                 if (entry.Length <= 0 || entry.Length > 50000000) continue;
-                bool index = seed && (name == "list" || name == "old");
-                if (!index && !Regex.IsMatch(name, @"^(scb[0-9]{8}([0-9]{2})?\.log|scc[0-9]{8}([0-9]{2})?\.html)(\.gz)?\z")) continue;
-                bool raw = !index && !name.EndsWith(".gz");
+                if (!Regex.IsMatch(name, @"^(scb[0-9]{8}([0-9]{2})?\.log|scc[0-9]{8}([0-9]{2})?\.html)(\.gz)?\z")) continue;
+                bool raw = !name.EndsWith(".gz");
                 string dest = Path.Combine(home, "cache", name + (raw ? ".gz" : ""));
                 if (File.Exists(dest)) continue;
                 string part = dest + ".import";
@@ -157,7 +155,7 @@ sealed class Tutu : Form {
                             using (var gz = new GZipStream(output, CompressionMode.Compress)) source.CopyTo(gz);
                         } else source.CopyTo(output);
                     }
-                    if (!seed && !raw) {
+                    if (!raw) {
                         using (var gz = new GZipStream(File.OpenRead(part), CompressionMode.Decompress)) {
                             var chunk = new byte[65536];
                             int total = 0, size;
