@@ -213,14 +213,14 @@ el('list').onclick=e=>{
 // Desktop messages carry status only. Release URLs and file paths stay in the native updater.
 if(location.search!=='?tools'&&window.chrome?.webview){
  const bridge=window.chrome.webview
- const check=el('checkUpdate'),box=el('updateBox'),action=el('updateAction'),bar=el('updateProgress')
- check.hidden=false
- check.onclick=()=>bridge.postMessage('check-update')
+ const notes=el('updateNotes'),box=el('updateBox'),action=el('updateAction'),bar=el('updateProgress')
+ el('uninstall').hidden=false
+ el('uninstall').onclick=()=>bridge.postMessage('uninstall')
  el('hideUpdate').onclick=()=>{box.hidden=true}
  bridge.addEventListener('message',({data:m})=>{
   if(m?.type!=='update')return
-  if(m.state==='quiet')return
-  const closed=box.hidden&&m.state==='download'&&bar.value>0
+  if(m.state==='quiet'){box.hidden=true;return}
+  const closed=!m.focus&&box.hidden&&m.state==='download'&&m.percent>0
   const next=m.version?' v'+m.version:''
   const labels={
    checking:['正在检查新版本…','当前版本 v'+m.current],
@@ -239,8 +239,15 @@ if(location.search!=='?tools'&&window.chrome?.webview){
    action.disabled=true;bridge.postMessage(view[3])
   }
   bar.hidden=m.state!=='download';bar.value=m.percent||0
-  check.textContent=m.state==='available'||m.state==='ready'?'有新版本':'检查更新'
+  notes.hidden=!['available','download','ready'].includes(m.state)
+  if(!notes.hidden){
+   const text=m.notes||'发布者未填写更新说明。'
+   if(notes.lastChild.textContent!==text)notes.lastChild.textContent=text
+   if(m.focus||notes.dataset.version!==m.version)notes.open=true
+   notes.dataset.version=m.version
+  }
   if(!closed)box.hidden=false
+  if(m.focus)box.scrollIntoView({block:'nearest'})
  })
  bridge.postMessage('update-status')
 }

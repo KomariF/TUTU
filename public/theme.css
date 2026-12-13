@@ -21,10 +21,10 @@ header .wrap{height:74px;gap:clamp(14px,2.2vw,38px)}
 header strong{color:var(--focus);margin:0 1vw 0 0;white-space:nowrap;font-size:23px}
 header i{font:13px Georgia;letter-spacing:3px;color:var(--accent)}
 header button{font-size:15px;font-weight:500;white-space:nowrap}
-header button:hover,header .active,#checkUpdate,#info:hover{color:var(--focus)}
+header button:hover,header .active,#info:hover{color:var(--focus)}
 header .active{font-weight:700;box-shadow:inset 0 -2px var(--accent)}
 #settings{margin-left:0}
-header #checkUpdate,header #info{margin-left:0}
+header #info{margin-left:0}
 .brandIcon{width:42px;box-shadow:0 0 0 1.5px var(--focus)}
 .brandIcon img{width:247.13%;transform:translate(-41.78%,-6.06%)}
 .hero{background:var(--hero);color:var(--title);position:relative;isolation:isolate;overflow:hidden;border:1px solid color-mix(in srgb,var(--edge),var(--accent) 15%);padding:22px 36px}
@@ -136,8 +136,15 @@ dialog{max-height:89vh}
 #desk{margin-top:24px}
 #desk a{overflow-wrap:anywhere}
 #desk .book{border-top:1px solid var(--edge);padding:16px 0;line-height:1.75}
-.book summary{display:flex;align-items:center;flex-wrap:wrap;gap:14px}
-.book summary:after{content:"⌄";margin-left:auto}
+.book summary{display:flex;align-items:center;gap:14px}
+.bookMeta{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;min-width:0}
+.bookMeta .mark:empty{display:none}
+.book summary:after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1px 1px 0;transform:translateY(-2px) rotate(45deg);margin:0 3px 0 auto;flex:none}
+.book[open] summary:after{transform:translateY(2px) rotate(225deg)}
+.book summary:has(.copyReplay):after{margin-left:0}
+#desk .copyReplay{position:relative;display:grid;place-items:center;flex:none;width:32px;height:32px;padding:0;margin-left:auto;color:var(--accent);background:transparent;border:0;border-radius:8px}
+#desk .copyReplay:is(:hover,:focus-visible){background:var(--soft);outline:1px solid var(--edge)}
+.copyReplay span:not(:empty){position:absolute;right:100%;white-space:nowrap;background:var(--soft);color:var(--accent);padding:2px 8px;border-radius:6px;font-size:13px;pointer-events:none}
 .book textarea{width:100%;margin:8px 0;resize:vertical}
 #desk .right{margin-left:auto}
 @media(max-width:1100px){
@@ -223,7 +230,10 @@ header button{font-size:17px}
 .lookupTools button:hover,.rankHead a:hover{text-decoration:underline}
 #about{margin:18px 0}
 #about a{color:var(--accent);text-decoration:none}
-#checkUpdate{color:var(--accent);margin-left:auto}
+#updateBox>div{min-width:0}
+#updateNotes{font-size:13px;margin-top:6px}
+#updateNotes summary{cursor:pointer}
+#updateNotes div{white-space:pre-wrap;overflow-wrap:anywhere;max-height:145px;overflow:auto;line-height:1.65;color:var(--muted)}
 .playHero{background:var(--hero);isolation:isolate;position:relative;overflow:hidden;border-radius:18px;color:var(--base)}
 [data-skin=gold] .playHero .bannerArt{width:63%;background-position:50% 12%}
 [data-skin=gold] .playHero .bannerArt:after,[data-skin=gold] .playHero .bannerArt:before{display:none}

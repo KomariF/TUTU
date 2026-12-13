@@ -13,7 +13,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly: AssemblyTitle("兔兔 · 天凤对局与复盘")]
 [assembly: AssemblyProduct("兔兔")]
-[assembly: AssemblyVersion("1.5.0.0")]
+[assembly: AssemblyVersion("1.5.1.0")]
 
 sealed partial class Tutu : Form {
     const string Title = "兔兔 · 天凤对局与复盘";
@@ -24,6 +24,7 @@ sealed partial class Tutu : Form {
     readonly WebView2 browser = new WebView2 { Dock = DockStyle.Fill, Visible = false };
     readonly Label status = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, Text = "正在载入本地对局…" };
     Process server;
+    ProcessStartInfo removal;
     bool closing, importing, dirtyNotes;
     static readonly string[] BoardPaths={
         "/tenhoulog/gradechanges.html","/tenhoulog/varity.html","/tenhoulog/querylog.html"
@@ -46,7 +47,12 @@ sealed partial class Tutu : Form {
             try {
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
-                using (var form = new Tutu()) Application.Run(form);
+                ProcessStartInfo command;
+                using (var form = new Tutu()){
+                    Application.Run(form);
+                    command=form.removal;
+                }
+                Removal.Launch(command);
             } finally { single.ReleaseMutex(); }
         }
     }
@@ -71,6 +77,20 @@ sealed partial class Tutu : Form {
             if(!ClosePlay()){e.Cancel=true;return;}
             closing=true;StopWatch();StopUpdates();StopServer();
         };
+    }
+
+    void RequestRemoval(){
+        if(closing||!Enabled)return;
+        if(dirtyNotes||importing||clearing||updating||playing!=null&& !playing.IsDisposed||
+           playback!=null&&!playback.IsDisposed||spectator!=null&&!spectator.IsDisposed){
+            MessageBox.Show(this,"请先保存笔记，关闭对局、回放和观战窗口，等待导入、更新或清理完成后再卸载。",Title);
+            return;
+        }
+        var command=Removal.Choose(this);
+        if(command==null)return;
+        removal=command;
+        Close();
+        if(!closing)removal=null;
     }
 
     void StopServer() {
@@ -130,11 +150,12 @@ sealed partial class Tutu : Form {
             web.WebMessageReceived += (s,e) => {
                 if (e.Source != Origin) return;
                 if (e.WebMessageAsJson == "\"import-year\"" && !importing) SelectArchive();
+                else if(e.WebMessageAsJson=="\"uninstall\"")BeginInvoke(new Action(RequestRemoval));
                 else if(e.WebMessageAsJson=="\"notes-dirty\"")dirtyNotes=true;
                 else if(e.WebMessageAsJson=="\"notes-clean\"")dirtyNotes=false;
                 else if(!HandlePlay(e.WebMessageAsJson) && !HandleWatch(e.WebMessageAsJson)) HandleUpdate(e.WebMessageAsJson);
             };
-            InitUpdates(); InitWatch();
+            InitUpdates(); InitWatch(); InitCaption();
             web.Navigate(Origin);
             browser.Focus();
         } catch (Exception ex) {

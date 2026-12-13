@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Net;
 using System.Threading;
@@ -20,7 +20,11 @@ class UpdateTest {
             var item=new UpdatePackage.Release {tag_name="v1.2.1",assets=new[]{asset}};
             Func<string> json=()=>new JavaScriptSerializer().Serialize(item);
             var valid=UpdatePackage.Parse(json(),current);
-            Must(valid.Number=="1.2.1");
+            Must(valid.Number=="1.2.1"&&valid.Notes=="");
+            item.body="  本次更新\n- 复制链接  ";
+            Must(UpdatePackage.Parse(json(),current).Notes=="本次更新\n- 复制链接");
+            item.body=new string('x',5000);
+            Must(UpdatePackage.Parse(json(),current).Notes.Length==4001);
             valid.Verify(new MemoryStream(new byte[]{97,98,99}));
             Reject(()=>valid.Verify(new MemoryStream(new byte[]{97,98,100})));
             Reject(()=>valid.Verify(new MemoryStream(new byte[]{1})));

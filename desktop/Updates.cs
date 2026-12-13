@@ -20,6 +20,7 @@ internal sealed class UpdatePackage {
         public long size {get;set;}
     }
     public sealed class Release {
+        public string body {get;set;}
         public string tag_name {get;set;}
         public bool draft {get;set;}
         public bool prerelease {get;set;}
@@ -27,9 +28,11 @@ internal sealed class UpdatePackage {
     }
     const string Repo = "KomariF/TUTU";
     const string Endpoint = "https://api.github.com/repos/"+Repo+"/releases/latest";
-    internal readonly string Number, Url, Hash;
+    internal readonly string Number, Url, Hash, Notes;
     internal readonly long Size;
-    UpdatePackage(string number,Asset a) {
+    UpdatePackage(string number,Asset a,string body) {
+        string text=(body??"").Trim();
+        Notes=text.Length>4000?text.Substring(0,4000)+"…":text;
         Number=number;Url=a.browser_download_url;Hash=a.digest.Substring(7);Size=a.size;
     }
     internal static UpdatePackage Parse(string json,Version current) {
@@ -43,7 +46,7 @@ internal sealed class UpdatePackage {
         if(a==null||a.state!="uploaded"||a.size<1||a.size>250000000||
            a.browser_download_url!="https://github.com/"+Repo+"/releases/download/"+r.tag_name+"/"+name||
            !Regex.IsMatch(a.digest??"",@"^sha256:[a-f0-9]{64}\z"))throw new InvalidDataException();
-        return new UpdatePackage(v.ToString(),a);
+        return new UpdatePackage(v.ToString(),a,r.body);
     }
 
     // Follow only HTTPS redirects to GitHub's release asset hosts.
@@ -65,7 +68,7 @@ internal sealed class UpdatePackage {
     }
     internal static HttpClient Client() {
         var client=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false});
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("TuTuTenhou/1.5.0");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("TuTuTenhou/1.5.1");
         return client;
     }
     internal static async Task<UpdatePackage> Latest(HttpClient client,Version current,CancellationToken ct) {
@@ -128,17 +131,18 @@ sealed partial class Tutu {
         }catch(IOException){}catch(UnauthorizedAccessException){}
     }
     void StopUpdates(){updateTimer.Dispose();stop.Cancel();client.Dispose();}
-    void Notify(string state,string detail=""){
+    void Notify(string state,string detail="",bool focus=false){
         if(closing)return;
         stage=state;reason=detail;
-        var result=new {type="update",state,detail,current=current.ToString(3),version=release==null?"":release.Number,
+        if(caption!=null)caption.SetState(state);
+        var result=new {type="update",state,detail,focus,notes=release==null?"":release.Notes,current=current.ToString(3),version=release==null?"":release.Number,
             mb=release==null?0:Math.Round(release.Size/1000000.0,1),percent};
         browser.CoreWebView2.PostWebMessageAsJson(new JavaScriptSerializer().Serialize(result));
     }
     void HandleUpdate(string command){
         switch(command){
           case "\"update-status\"": if(stage=="quiet")Check(false);else Notify(stage,reason);break;
-          case "\"check-update\"": if(updating&&stage!="download"){showCheck=true;Notify("checking");}
+          case "\"check-update\"": if(updating&&stage!="download"){showCheck=true;Notify("checking","",true);}
                 else if(updating||readyPath!=null)Notify(stage,reason);
                 else Check(true);
                 break;
@@ -152,11 +156,11 @@ sealed partial class Tutu {
         }
     }
     async void Check(bool manual){
-        if(offline){if(manual)Notify("failed","当前以离线模式启动，请正常启动兔兔后再检查。");return;}
+        if(offline){if(manual)Notify("failed","当前以离线模式启动，请正常启动兔兔后再检查。",true);return;}
         if(updating||readyPath!=null)return;
         updating=true;
         showCheck=manual;
-        if(manual)Notify("checking");
+        if(manual)Notify("checking","",true);
         try{
             using(var timeout=CancellationTokenSource.CreateLinkedTokenSource(stop.Token)){
                 timeout.CancelAfter(TimeSpan.FromSeconds(20));
@@ -165,7 +169,7 @@ sealed partial class Tutu {
                 bool changed=next!=null&&(release==null||release.Hash!=next.Hash);
                 release=next;
                 if(next!=null&&(showCheck||changed||stage!="available"))Notify("available");
-                else if(next==null&&showCheck)Notify("latest");
+                else if(next==null&&(showCheck||stage=="available"))Notify(showCheck?"latest":"quiet");
             }
         }catch(Exception ex){
             if(showCheck&&!closing)Notify("failed",ex is InvalidDataException?"发布信息不完整或缺少校验值，已停止更新。":"暂时无法连接 GitHub，请稍后重试。");

@@ -267,6 +267,23 @@
  function replayUrl(r,ts){
   return 'https://tenhou.net/5/?log='+r.log+(Number.isInteger(r.tw)?'&tw='+r.tw:'')+(Number.isInteger(ts)?'&ts='+ts:'')
  }
+ function addCopy(summary,row){
+  if(!row.log)return
+  const button=document.createElement('button')
+  button.type='button';button.className='copyReplay'
+  button.title='复制牌谱链接'
+  button.setAttribute('aria-label','复制 '+row.time+' 的牌谱链接')
+  button.innerHTML='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M5 16H4a1 1 0 0 1-1-1V5a2 2 0 0 1 2-2h10a1 1 0 0 1 1 1v1"/></svg><span aria-live="polite"></span>'
+  let timer
+  button.onclick=async e=>{
+   e.preventDefault();e.stopPropagation()
+   const tip=button.lastChild
+   try{await navigator.clipboard.writeText(replayUrl(row,row.ts));tip.textContent='已复制'}
+   catch{tip.textContent='复制失败，请重试'}
+   clearTimeout(timer);timer=setTimeout(()=>{tip.textContent=''},2000)
+  }
+  summary.append(button)
+ }
  window.openInLibrary=r=>{
   if(!owner||data.id!==owner)return
   const b=document.createElement('button');b.className='secondary';b.textContent='查看牌谱库'
@@ -337,14 +354,14 @@
     const existing=editors.get(r.k)
     const node=existing?.node||document.createElement('details')
     node.className='book'
-    const heading='<span>'+esc(r.time)+'</span><b>'+esc(compactRule(r.rule))+'</b><span>'+r.rank+' 位　'+score(r.score)+'</span><span class="pill">'+(r.tw!=null?'本人视角':r.log?'公开回放':'等待链接')+'</span><span class="mark">'+(r.star?'★':'')+'</span>'
+    const heading='<span class="bookMeta"><span>'+esc(r.time)+'</span><b>'+esc(compactRule(r.rule))+'</b><span>'+r.rank+' 位　'+score(r.score)+'</span><span class="pill">'+(r.tw!=null?'本人视角':r.log?'公开回放':'等待链接')+'</span><span class="mark">'+(r.star?'★':'')+'</span></span>'
     if(existing){
-     node.firstChild.innerHTML=heading
+     node.firstChild.innerHTML=heading;addCopy(node.firstChild,r)
      if(node!==cursor&&list.moveBefore)list.moveBefore(node,cursor)
      cursor=node.nextSibling
      continue
     }
-    node.innerHTML='<summary>'+heading+'</summary>'
+    node.innerHTML='<summary>'+heading+'</summary>';addCopy(node.firstChild,r)
     list.insertBefore(node,cursor)
     node.ontoggle=()=>{
      if(!node.isConnected||!node.open||node.children.length>1)return
