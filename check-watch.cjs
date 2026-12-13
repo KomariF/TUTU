@@ -6,6 +6,14 @@ const fs=require('node:fs')
 const tmp=fs.mkdtempSync(require('node:path').join(require('node:os').tmpdir(),'tutu-watch-'))
 fs.mkdirSync(tmp+'/cache')
 fs.writeFileSync(tmp+'/cache/scb20261101.log.gz',require('node:zlib').gzipSync('18:37 | 34 | 四鳳南喰赤－ | 月见(+45.0) 阿东(+12.0) 南风(-18.0) 白(-39.0)'))
+fs.writeFileSync(tmp+'/cache/scb20261031.log.gz',require('node:zlib').gzipSync([
+ '17:00 | 26 | 四上南喰赤 | 兔兔(+42.0) 青空(+8.0) 流星(-16.0) 夏雨(-34.0)',
+ '16:00 | 28 | 四特南喰赤 | 流星(+48.0) 青空(+7.0) 兔兔(-17.4) 夏雨(-37.6)',
+ '15:00 | 16 | 四上東喰赤 | 兔兔(+37.0) 流星(+8.0) 青空(-12.0) 夏雨(-33.0)',
+ '14:00 | 25 | 四特南喰赤 | 青空(+44.0) 流星(+9.0) 夏雨(-18.0) 兔兔(-35.0)',
+ '13:00 | 25 | 四特南喰赤 | 流星(+40.0) 兔兔(+10.0) 青空(-10.0) 夏雨(-40.0)',
+ '12:00 | 15 | 三鳳南喰赤 | 兔兔(+50.0) 朝阳(-4.0) 秋月(-46.0)'
+].join('\n')))
 const server=spawn(process.execPath,[require.resolve('./server.mjs'),'--desktop','--offline'],{cwd:tmp,env:{...process.env,PORT:'43749'}})
 const sample=(id,name,start)=>({info:{id,starttime:start,playernum:4,playerlevel:3,playlength:2},players:[name,'阿东','南风','白'].map(name=>({name,grade:16,rate:2110}))})
 ;(async()=>{
@@ -97,6 +105,40 @@ const sample=(id,name,start)=>({info:{id,starttime:start,playernum:4,playerlevel
  assert.match(await p.innerText('#save'),/已收藏/)
  await p.reload();await p.waitForSelector('#list button')
  assert.equal(await history.count(),0)
+ await search('兔兔')
+ const progression=await p.evaluate(()=>{
+  const games=['10:00','11:00','12:00'].map(time=>({time:'2026-10-31 '+time,rule:'三特南',rank:3}))
+  const state=currentPoints(games,'三人',[
+   {mode:'三人',date:'2026-10-31 10:30',level:14,pt:50},
+   {mode:'四人',date:'2026-10-31 11:30',level:18,pt:1200}
+  ])
+  return [state.level,state.pt,...games.map(r=>gamePoints(r,gameLevels.get(r)))]
+ })
+ assert.deepEqual(progression,[13,710,null,-105,-90])
+ const deltas=()=>p.locator('#list .gamePt').allTextContents()
+ assert.deepEqual(await deltas(),['+60 PT','0 PT','+40 PT','— PT','+30 PT','+135 PT'])
+ assert.equal(await p.locator('#list .grid > b').nth(1).innerText(),'-17.4')
+ await p.locator('#list .placement').nth(3).click()
+ await p.selectOption('#trialLevel','13')
+ assert.equal(await p.innerText('#trialPt'),'-90 PT')
+ await p.click('#close')
+ assert.equal((await deltas())[3],'— PT')
+ await p.evaluate(()=>record('兔兔',{mode:'四人',date:'2026-10-31 12:30',level:13,pt:1570,source:'PT 校准'}))
+ await p.reload();await search('兔兔')
+ assert.equal((await deltas())[3],'≈-105 PT')
+ assert.match(await p.innerText('#currentPt'),/995\/2000/)
+ if(process.env.TUTU_PT_PREVIEW)await p.locator('.logs').screenshot({path:process.env.TUTU_PT_PREVIEW})
+ await p.selectOption('#rank','4')
+ await p.click('#sort')
+ assert.deepEqual(await deltas(),['≈-105 PT'])
+ await p.click('#clear')
+ for(const width of [1024,901,820,761,700,390,320]){
+  await p.setViewportSize({width,height:830})
+  assert(await p.evaluate(()=>[...document.querySelectorAll('.grid .gamePt')].every(pt=>
+   pt.getBoundingClientRect().right<=pt.parentElement.nextElementSibling.getBoundingClientRect().left
+  )),'PT overlaps score at '+width)
+ }
+ await p.setViewportSize({width:1200,height:850})
  await p.click('#watchNav')
  await p.waitForSelector('.wg-person')
  assert.match(await p.innerText('#wg-pins'),/月见/)
@@ -105,7 +147,7 @@ const sample=(id,name,start)=>({info:{id,starttime:start,playernum:4,playerlevel
   assert(await p.evaluate(()=>document.body.scrollWidth<=innerWidth),'overflow at '+width)
  }
  assert.deepEqual(errors,[])
- console.log('PASS: cache, failure handling, filtering, search, query history, favorites, bridge, deduplication and widths')
+ console.log('PASS: PT by rank, promotion, demotion, manual preview, cache, filtering, search, query history, favorites, bridge, deduplication and widths')
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.stdin.end())
 
