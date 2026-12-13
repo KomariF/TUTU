@@ -308,7 +308,3 @@ function addSteps(box,doc,names){
  next.onclick=()=>paint(+slider.value+1)
  paint(1);box.append(step)
 }
-
-if(location.search!=='?tools')query('')
-
-

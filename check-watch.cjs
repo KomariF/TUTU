@@ -104,7 +104,7 @@ const sample=(id,name,start)=>({info:{id,starttime:start,playernum:4,playerlevel
  await p.click('#clearRecent');await p.click('#confirmRecent')
  assert.equal(await history.count(),0)
  assert.match(await p.innerText('#save'),/已收藏/)
- await p.reload();await p.waitForSelector('#list button')
+ await p.reload();await p.click('#home');await p.waitForSelector('#list button')
  assert.equal(await history.count(),0)
  await search('兔兔')
  const progression=await p.evaluate(()=>{
@@ -134,7 +134,7 @@ const sample=(id,name,start)=>({info:{id,starttime:start,playernum:4,playerlevel
  await p.click('#close')
  assert.equal((await deltas())[3],'— PT')
  await p.evaluate(()=>record('兔兔',{mode:'四人',date:'2026-10-31 12:30',level:13,pt:1570,source:'PT 校准'}))
- await p.reload();await search('兔兔')
+ await p.reload();await p.click('#home');await search('兔兔')
  assert.equal((await deltas())[3],'≈-105 PT')
  assert.deepEqual(await gameRanks(),['≈五段','≈五段','≈五段','≈五段','≈四段','—','≈新人'])
  assert.match(await p.innerText('#currentPt'),/995\/2000/)
@@ -164,7 +164,7 @@ const sample=(id,name,start)=>({info:{id,starttime:start,playernum:4,playerlevel
  await p.fill('#wg-id','')
  await p.locator('#wg-id').blur()
  fs.mkdirSync('dist',{recursive:true})
- await p.screenshot({path:'dist/1.4.2-watch.png'})
+ await p.screenshot({path:'dist/1.5.0-watch.png'})
  const checkContrast=async()=>{
   const ratios=await p.evaluate(()=>{
    function lum(rgb){
@@ -198,7 +198,7 @@ const sample=(id,name,start)=>({info:{id,starttime:start,playernum:4,playerlevel
   for(const [name,ratio] of Object.entries(ratios))assert(ratio>=4.5,name+' contrast '+ratio)
  }
  await checkContrast()
- await p.click('#wg-config');await p.screenshot({path:'dist/1.4.2-watch-settings.png'});await p.click('#close')
+ await p.click('#wg-config');await p.screenshot({path:'dist/1.5.0-watch-settings.png'});await p.click('#close')
  await p.click('#settings');await p.click('[data-skin-choice=mint]');await p.click('#applySkin')
  await p.waitForSelector('#skinNote:text("已保存")')
  await p.click('#watchNav');await p.waitForSelector('.wg-person')
@@ -216,4 +216,3 @@ const sample=(id,name,start)=>({info:{id,starttime:start,playernum:4,playerlevel
  console.log('PASS: PT by rank, promotion, demotion, manual preview, cache, filtering, search, query history, favorites, bridge, deduplication and widths')
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.stdin.end())
-

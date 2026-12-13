@@ -8,6 +8,7 @@ function show(html){$('article').innerHTML=html;modal.showModal()}
 el('close').onclick=()=>modal.close()
 function stamp(s){return s.slice(0,4)+'/'+s.slice(4,6)+'/'+s.slice(6,8)+' '+s.slice(8)+':00'}
 function range(){
+ if(!data)return '打开战绩页可查看日志收录范围'
  const h=data?.hours
  const fmt=s=>s.slice(0,4)+'/'+s.slice(4,6)+'/'+s.slice(6,8)
  return h?.length?(data.syncing?'同步中 · ':'')+fmt(h.at(-1))+' – '+fmt(h[0])+' · 已收录 '+new Set(h.map(x=>x.slice(0,8))).size+' 天（含部分时段）':'尚未同步日志'
@@ -44,12 +45,16 @@ renderRecent()
 el('favorites').onclick=()=>show('<h3>收藏玩家</h3>'+(buttons(fav)||'在查询结果中点击 ☆ 收藏，玩家将保存在此浏览器。'))
 document.addEventListener('click',e=>{
  const id=e.target.dataset.user
- if(id){modal.close();leaveLobby();query(id)}
+ if(id){modal.close();if(leaveLobby())query(id)}
 })
 function saved(){el('save').textContent=fav.includes(data.id)?'★ 已收藏':'☆ 收藏'}
 el('save').onclick=()=>{fav=fav.includes(data.id)?fav.filter(x=>x!==data.id):[data.id,...fav];localStorage.setItem('fav',JSON.stringify(fav));saved()}
 $('form').onsubmit=e=>{e.preventDefault();const id=$('input').value.trim();if(id)query(id);else $('input').value=''}
-el('home').onclick=()=>{if(el('lookup').hidden)leaveLobby();else query('')}
+el('home').onclick=()=>{
+ if(el('lookup').hidden&&!leaveLobby())return
+ if(!data)query('')
+ $('#lookup form input').focus({preventScroll:true})
+}
 async function query(id){
  const ticket=++seq
  refreshState(false,'')
@@ -230,11 +235,12 @@ if(location.search!=='?tools'&&window.chrome?.webview){
   el('updateTitle').textContent=view[0];el('updateDetail').textContent=view[1]
   action.hidden=!view[2];action.textContent=view[2]||''
   action.disabled=false
-  action.onclick=()=>{action.disabled=true;bridge.postMessage(view[3])}
+  action.onclick=()=>{
+   action.disabled=true;bridge.postMessage(view[3])
+  }
   bar.hidden=m.state!=='download';bar.value=m.percent||0
   check.textContent=m.state==='available'||m.state==='ready'?'有新版本':'检查更新'
   if(!closed)box.hidden=false
  })
  bridge.postMessage('update-status')
 }
-

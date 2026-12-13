@@ -7,7 +7,7 @@ $wv="$build/webview"
 $csc="$env:SystemRoot/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
 New-Item -ItemType Directory -Force "$stage/public","$PSScriptRoot/../dist" | Out-Null
 Copy-Item ../public/* "$stage/public/"
-Copy-Item ../server.mjs,../archive.mjs,../sync.mjs,../watch.mjs,"$wv/lib/net462/Microsoft.Web.WebView2.Core.dll","$wv/lib/net462/Microsoft.Web.WebView2.WinForms.dll","$wv/build/native/x64/WebView2Loader.dll" $stage
+Copy-Item ../server.mjs,../archive.mjs,../sync.mjs,../watch.mjs,../rankings.mjs,"$wv/lib/net462/Microsoft.Web.WebView2.Core.dll","$wv/lib/net462/Microsoft.Web.WebView2.WinForms.dll","$wv/build/native/x64/WebView2Loader.dll" $stage
 Copy-Item "$wv/LICENSE.txt" "$stage/WebView2-LICENSE.txt"
 Copy-Item "$wv/NOTICE.txt" "$stage/WebView2-NOTICE.txt"
 $node=[IO.Compression.ZipFile]::OpenRead("$build/node.zip")
@@ -47,7 +47,7 @@ if($LASTEXITCODE){throw 'C# compilation failed'}
 if(Test-Path Setup.wxs){
  & "$wix/candle.exe" -nologo -arch x64 -out build/Setup.wixobj Setup.wxs
  if($LASTEXITCODE){throw 'WiX compiler failed'}
- & "$wix/light.exe" -nologo -ext WixUIExtension -cultures:zh-cn -sval -spdb -out build/TuTu-1.4.2-x64.msi build/Setup.wixobj
+ & "$wix/light.exe" -nologo -ext WixUIExtension -cultures:zh-cn -sval -spdb -out build/TuTu-1.5.0-x64.msi build/Setup.wixobj
  if($LASTEXITCODE){throw 'WiX linker failed'}
 }
 & "$PSScriptRoot/Package.ps1"

@@ -34,7 +34,7 @@ sealed partial class Tutu {
         watchTimer.Tick+=(s,e)=>WatchPost(new {type="watch-tick"});
         watchTimer.Start();
         trayIcon.Icon=Icon;
-        trayIcon.Text="兔兔 · 天凤对局查询";
+        trayIcon.Text="兔兔 · 天凤对局与复盘";
         trayIcon.ContextMenuStrip=new ContextMenuStrip();
         trayIcon.ContextMenuStrip.Items.Add("打开兔兔",null,(s,e)=>RestoreApp());
         trayIcon.ContextMenuStrip.Items.Add("退出兔兔",null,(s,e)=>Close());

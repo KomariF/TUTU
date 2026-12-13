@@ -11,12 +11,12 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-[assembly: AssemblyTitle("兔兔 · 天凤对局查询")]
+[assembly: AssemblyTitle("兔兔 · 天凤对局与复盘")]
 [assembly: AssemblyProduct("兔兔")]
-[assembly: AssemblyVersion("1.4.2.0")]
+[assembly: AssemblyVersion("1.5.0.0")]
 
 sealed partial class Tutu : Form {
-    const string Title = "兔兔 · 天凤对局查询";
+    const string Title = "兔兔 · 天凤对局与复盘";
     const string Port = "43741";
     const string Origin = "http://127.0.0.1:" + Port + "/";
     readonly string root = AppDomain.CurrentDomain.BaseDirectory;
@@ -24,7 +24,14 @@ sealed partial class Tutu : Form {
     readonly WebView2 browser = new WebView2 { Dock = DockStyle.Fill, Visible = false };
     readonly Label status = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, Text = "正在载入本地对局…" };
     Process server;
-    bool closing, importing;
+    bool closing, importing, dirtyNotes;
+    static readonly string[] BoardPaths={
+        "/tenhoulog/gradechanges.html","/tenhoulog/varity.html","/tenhoulog/querylog.html"
+    };
+    void OpenExternal(Uri uri){
+        try { Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true }); }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, Title); }
+    }
 
     [STAThread]
     static void Main() {
@@ -58,7 +65,12 @@ sealed partial class Tutu : Form {
         Controls.Add(status);
         Controls.Add(browser);
         Shown += Start;
-        FormClosing += (s,e) => { if(!ClosePlay()){ e.Cancel=true; return; } closing = true; StopWatch(); StopUpdates(); StopServer(); };
+        FormClosing += (s,e) => {
+            if(dirtyNotes&&MessageBox.Show(this,"仍有未保存的牌谱笔记、收藏或书签。放弃更改并退出？",Title,
+                MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes){e.Cancel=true;return;}
+            if(!ClosePlay()){e.Cancel=true;return;}
+            closing=true;StopWatch();StopUpdates();StopServer();
+        };
     }
 
     void StopServer() {
@@ -100,19 +112,26 @@ sealed partial class Tutu : Form {
             var web = browser.CoreWebView2;
             web.Settings.AreHostObjectsAllowed = false;
             web.Settings.IsStatusBarEnabled = false;
-            web.NavigationStarting += (s,e) => { if (!e.Uri.StartsWith(Origin, StringComparison.Ordinal)) e.Cancel = true; };
+            web.NavigationStarting += (s,e) => {
+                if(e.Uri!=Origin)e.Cancel=true;
+                else if(dirtyNotes&&MessageBox.Show(this,"仍有未保存的牌谱笔记、收藏或书签。放弃更改并刷新？",Title,
+                    MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)e.Cancel=true;
+                else dirtyNotes=false;
+            };
             web.NewWindowRequested += (s,e) => {
                 e.Handled = true;
                 Uri uri;
                 if (e.IsUserInitiated && Uri.TryCreate(e.Uri, UriKind.Absolute, out uri) &&
-                    uri.Scheme == "https" && uri.Host == "tenhou.net") {
-                    try { Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true }); }
-                    catch (Exception ex) { MessageBox.Show(this, ex.Message, Title); }
-                }
+                    uri.Scheme=="https"&&uri.IsDefaultPort&&uri.UserInfo==""&&
+                    (uri.Host=="tenhou.net"||(uri.Host=="nodocchi.moe"&&Array.IndexOf(BoardPaths,uri.AbsolutePath)>=0)||
+                     (uri.Host=="github.com"&&(uri.AbsolutePath=="/KomariF/TUTU"||uri.AbsolutePath=="/KomariF/TUTU/issues/new"))))
+                    OpenExternal(uri);
             };
             web.WebMessageReceived += (s,e) => {
                 if (e.Source != Origin) return;
                 if (e.WebMessageAsJson == "\"import-year\"" && !importing) SelectArchive();
+                else if(e.WebMessageAsJson=="\"notes-dirty\"")dirtyNotes=true;
+                else if(e.WebMessageAsJson=="\"notes-clean\"")dirtyNotes=false;
                 else if(!HandlePlay(e.WebMessageAsJson) && !HandleWatch(e.WebMessageAsJson)) HandleUpdate(e.WebMessageAsJson);
             };
             InitUpdates(); InitWatch();

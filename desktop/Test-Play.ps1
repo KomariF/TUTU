@@ -20,5 +20,3 @@ if($LASTEXITCODE){throw 'Compilation failed'}
 Write-Output $dest
 & ./PlayTest.exe --offline
 if($LASTEXITCODE){throw 'Smoke test failed'}
-
-

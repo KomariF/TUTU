@@ -70,4 +70,20 @@ for(const tw of [0,1,2]){
  assert.equal(rows()[0].tw,tw)
 }
 console.log('PASS all three vacant-seat positions retain scores, rank and replay perspective')
+// Equal scores must not determine the replay perspective. The same log can
+// also belong to two profiles, each with independent notes and deletion state.
+reset()
+const tied={...record,oya:2,sc:'270,12,270,12,320,20,140,-44'}
+assert.equal(personal(tied).added,1)
+const other={...tied,oya:1,uname:['青','白','南',owner],sc:'270,12,320,20,140,-44,270,12'}
+assert.equal(addPersonal(db,'青',[other]).added,1)
+const otherRow=()=>db.prepare("SELECT tw,note,removed FROM games WHERE owner='青' AND log=?").get(log)
+db.prepare("UPDATE games SET note=? WHERE owner='青' AND log=?").run('独立笔记',log)
+initLibrary(db)
+assert.equal(personal(tied).added,0)
+assert.equal(rows()[0].tw,2)
+assert.equal(rows()[0].note,'')
+remove()
+assert.deepEqual({...otherRow()},{tw:3,note:'独立笔记',removed:0})
+console.log('PASS tied scores, same log in two profiles, separate notes and removal')
 db.close()

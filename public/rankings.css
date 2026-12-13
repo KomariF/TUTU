@@ -1,0 +1,117 @@
+.ranking footer{display:none}
+#rankingPage{padding:27px 0 34px;font-variant-numeric:tabular-nums}
+.rankHead,.rankTabs,#rankFilters,#rankMeta,#rankPages,#rankNotice,.rankSwitch,#rankRefresh{display:flex;align-items:center}
+.rankHead{gap:22px}
+.rankHead h2{font-size:28px;letter-spacing:.03em}
+.rankHead a{color:var(--sub);font-size:14px;text-decoration:none}
+.rankHead a:hover{color:var(--accent)}
+#rankRefresh{margin-left:auto;gap:8px;color:var(--accent);font-weight:600}
+#rankRefresh:disabled{opacity:.6}
+.rankTabs{gap:44px;border-bottom:1px solid var(--edge);margin:10px 0 20px}
+.rankTabs button{font-size:17px;color:var(--sub);padding:14px 0;border-bottom:3px solid transparent}
+.rankTabs button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);font-weight:650}
+.rankTabs button:hover{color:var(--accent)}
+#rankFilters{flex-wrap:wrap;gap:12px;scroll-margin:16px}
+#rankFilters select,#rankSearch,.rankSwitch{font-size:14px;border:1px solid var(--edge);background:var(--card);border-radius:8px;height:38px;min-width:0;max-width:100%}
+#rankFilters select{padding:0 10px;min-width:98px}
+#rankFilters label{display:flex;align-items:center;gap:6px;font-size:14px;cursor:pointer}
+#rankFilters input[type=checkbox]{width:16px;height:16px;margin:0 2px}
+#rankSearch{margin-left:auto;flex:0 1 215px;width:215px;padding:0 13px}
+#rankSearch::placeholder{color:var(--sub)}
+.rankSwitch{padding:3px;gap:2px}
+.rankSwitch button{border-radius:5px;height:100%;padding:0 15px;white-space:nowrap;color:var(--sub)}
+.rankSwitch [aria-pressed=true]{background:var(--soft);color:var(--accent);font-weight:bold}
+#rankMeta{margin:18px 2px 10px;justify-content:space-between;gap:6px 16px;flex-wrap:wrap;font-size:13px;color:var(--sub)}
+#rankNotice,.rankEmpty{justify-content:center;padding:28px 12px;text-align:center;color:var(--sub);gap:16px}
+#rankNotice p{margin:0}
+#rankNotice button{flex-shrink:0}
+#rankList{border:1px solid var(--edge);background:var(--card);border-radius:15px;overflow:hidden}
+#rankList table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:left}
+#rankList th{background:color-mix(in srgb,var(--card) 42%,var(--shade));color:var(--sub);font-weight:600;font-size:14px}
+#rankList th,#rankList td{padding:0 clamp(12px,1.5vw,24px);height:46px}
+#rankList td{height:56px;border-top:1px solid var(--edge)}
+#rankList tbody tr:hover{background:color-mix(in srgb,var(--accent) 6%,var(--card))}
+#rankList .board0 :is(td,th):nth-child(n+5),#rankList .board1 :is(td,th):nth-child(n+3){text-align:right}
+.rankPlayer{font-weight:600;color:var(--focus);max-width:min(20vw,260px);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;line-height:1.7}
+.rankPlayer:hover{text-decoration:underline;text-underline-offset:4px}
+#rankList .gain{color:var(--win)}
+#rankList .drop{color:var(--loss)}
+#rankList .bestScore{color:var(--accent)}
+.rankNew{font-size:12px;background:var(--soft);color:var(--accent);font-weight:600;border-radius:5px;display:inline-block;padding:3px 7px}
+.board0 .rankNew{margin-left:12px}
+.rankNumber{font-size:16px;display:inline-block;min-width:27px;text-align:center;line-height:26px;border-radius:7px;color:var(--sub)}
+.rankNumber:is(.place1,.place2,.place3){font-weight:700;background:var(--shade);color:var(--base)}
+.rankNumber.place1{background:var(--cta);color:var(--ctaText)}
+.rankNumber.place2{background:var(--soft);color:var(--accent)}
+.rankSeats{display:flex;align-items:center;justify-content:flex-end;gap:7px}
+.rankSeats span{min-width:1.45em;text-align:right}
+.rankSeats i{font-style:normal;color:var(--sub);opacity:.65}
+#rankPages{justify-content:center;gap:20px;color:var(--sub);font-size:14px}
+#rankPages:not(:empty){padding:20px 0}
+#rankPages button{padding:6px;color:var(--accent)}
+#rankPages button:disabled{cursor:default;color:var(--sub);opacity:.6}
+@media(max-width:1050px){
+ #rankList th,#rankList td{padding:0 10px}
+ #rankList .board0 :is(th,td):last-child{display:none}
+ #rankSearch{margin-left:0;flex:1 1 170px;max-width:280px}
+}
+@media(max-width:820px){
+ #rankList .board0 :is(th,td):nth-child(6){display:none}
+ #rankList .board1 :is(th,td):last-child{display:none}
+ #rankList table{font-size:14px}
+ #rankFilters{gap:8px}
+ .rankTabs{gap:30px;margin:6px 0 14px}
+ #rankFilters select{min-width:0}
+}
+@media(max-width:680px){
+ #rankingPage{padding:15px 0}
+ .rankHead{gap:12px}
+ .rankHead h2{font-size:21px}
+ .rankHead a,#rankRefresh{font-size:12px}
+ #rankRefresh{gap:5px;padding:7px 10px}
+ .rankTabs button{font-size:15px;padding:10px 0}
+ #rankFilters select,#rankSearch,.rankSwitch{font-size:13px;height:34px}
+ #rankFilters{display:grid;grid-template-columns:1.27fr 1fr 1fr}
+ #rankFilters select{padding:0 6px;width:100%}
+ #rankFilters label{font-size:13px;justify-content:center;white-space:nowrap}
+ #rankFilters input[type=checkbox]{flex:none}
+ #rankSearch{width:100%;max-width:none;grid-column:1/-1}
+ #rankFilters[data-board=top]{grid-template-columns:1fr 1.4fr 1fr}
+ #rankFilters [data-key=types]{grid-column:2/-1}
+ #rankFilters[data-board=hot]{grid-template-columns:minmax(0,1fr)}
+ .rankSwitch button{padding:0 6px;flex:1}
+ #rankMeta{font-size:12px;margin:12px 0 8px}
+ #rankList :is(.board0,.board1),#rankList :is(.board0,.board1) tbody{display:block}
+ #rankList :is(.board0,.board1) thead{display:none}
+ #rankList :is(.board0,.board1) tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;align-items:center;padding:13px 15px}
+ #rankList tr+tr{border-top:1px solid var(--edge)}
+ #rankList :is(.board0,.board1) td{display:block;height:auto;border:0;padding:0}
+ #rankList .board0 td:first-child{grid-row:2;grid-column:1;color:var(--sub);font-size:12px}
+ #rankList .board0 td:nth-child(2){grid-area:1/1}
+ #rankList .board0 td:nth-child(3){grid-area:2/2;color:var(--sub);font-size:12px;text-align:right}
+ #rankList .board0 td:nth-child(4){grid-area:1/2;text-align:right}
+ #rankList .board0 td:nth-child(5),#rankList .board0 td:nth-child(6){display:block;color:var(--sub);font-size:12px}
+ #rankList .board0 td:nth-child(5){text-align:left}
+ #rankList .board0 td:nth-child(5):before,#rankList .board0 td:nth-child(6):before,#rankList .board1 td:last-child:before{content:attr(data-label);margin-right:6px}
+ #rankList .board1 tr{grid-template-columns:auto minmax(0,1fr) auto}
+ #rankList .board1 td:last-child{display:flex;align-items:center;color:var(--sub);font-size:12px;grid-row:2;grid-column:1/3}
+ #rankList .board1 td:nth-child(4){grid-area:2/3;color:var(--sub);font-size:12px}
+ .rankSeats{gap:3px}.rankSeats span{min-width:0}
+ .rankPlayer{max-width:100%;font-size:15px}
+ .board2 .rankPlayer{max-width:36vw}
+ .board0 .rankNew{margin-left:6px}
+ #rankPages{gap:9px;font-size:13px}
+}
+@media(max-width:375px){
+ #rankFilters:not([data-board=hot]){grid-template-columns:repeat(2,minmax(0,1fr))}
+ #rankFilters [data-key=types]{grid-column:1/-1;grid-row:2}
+ #rankFilters [data-key=days]{grid-area:1/2}
+ #rankList :is(.board0,.board1) tr{padding:10px;gap:6px}
+ #rankList .board1 td:last-child:before{display:none}
+ #rankList th,#rankList td{padding:0 6px}
+ .rankSwitch button{padding:0 7px}
+ #rankPages{gap:2px}
+ .rankHead{gap:6px}
+ .rankHead h2{font-size:18px}
+ #rankRefresh svg{display:none}
+}

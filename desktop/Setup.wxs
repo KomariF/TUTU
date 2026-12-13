@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
- <Product Id="*" Name="兔兔 · 天凤对局查询" Language="2052" Codepage="936" Version="1.4.2" Manufacturer="兔兔" UpgradeCode="90C4993F-FC69-462C-8DE8-79323AD51126">
-  <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited" Platform="x64" SummaryCodepage="936" Description="兔兔 · 天凤对局查询 1.4.2"/>
+ <Product Id="*" Name="兔兔 · 天凤对局与复盘" Language="2052" Codepage="936" Version="1.5.0" Manufacturer="兔兔" UpgradeCode="90C4993F-FC69-462C-8DE8-79323AD51126">
+  <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited" Platform="x64" SummaryCodepage="936" Description="兔兔 · 天凤对局与复盘 1.5.0"/>
   <MajorUpgrade DowngradeErrorMessage="已经安装了更高版本的兔兔。" />
   <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
   <Icon Id="TutuIcon.exe" SourceFile="build/Tutu.ico"/>
@@ -28,6 +28,7 @@
     <File Id="Engine" Source="build/app/node.exe"/>
     <File Id="ReplayStore" Source="build/app/archive.mjs"/>
     <File Id="Srv" Source="build/app/server.mjs"/>
+    <File Id="RankSource" Source="build/app/rankings.mjs"/>
     <File Id="WatchSource" Source="build/app/watch.mjs"/>
     <File Id="Sync" Source="build/app/sync.mjs"/>
     <File Id="TutuLicense" Source="build/app/LICENSE.txt"/>
@@ -37,7 +38,7 @@
     <File Id="NodeLicense" Source="build/app/Node-LICENSE.txt"/>
     <File Id="WebLicense" Source="build/app/WebView2-LICENSE.txt"/>
     <File Id="WebNotice" Source="build/app/WebView2-NOTICE.txt"/>
-    <Shortcut Id="StartShortcut" Directory="ProgramMenuFolder" Name="兔兔 · 天凤对局查询" Target="[#AppExe]" WorkingDirectory="INSTALLFOLDER" Icon="TutuIcon.exe"/>
+    <Shortcut Id="StartShortcut" Directory="ProgramMenuFolder" Name="兔兔 · 天凤对局与复盘" Target="[#AppExe]" WorkingDirectory="INSTALLFOLDER" Icon="TutuIcon.exe"/>
     <Shortcut Id="DesktopShortcut" Directory="DesktopFolder" Name="兔兔" Target="[#AppExe]" WorkingDirectory="INSTALLFOLDER" Icon="TutuIcon.exe"/>
     <RemoveFolder Id="RemoveMain" On="uninstall"/>
    </Component>
@@ -48,6 +49,9 @@
     <File Id="MoonArt" Source="build/app/public/moon.jpg"/>
     <File Id="Theme" Source="build/app/public/theme.js"/>
     <File Id="ThemeCSS" Source="build/app/public/theme.css"/>
+    <File Id="RankUI" Source="build/app/public/rankings.js"/>
+    <File Id="RankStyle" Source="build/app/public/rankings.css"/>
+    <File Id="Hub" Source="build/app/public/hub.js"/>
     <File Id="Desk" Source="build/app/public/desk.js"/>
     <File Id="Index" Source="build/app/public/index.html"/>
     <File Id="View" Source="build/app/public/app.js"/>

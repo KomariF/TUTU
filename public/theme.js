@@ -3,6 +3,22 @@ const skins=(()=>{
  const names={gold:'月下黑金',mint:'薄荷奶酪',auto:'跟随桌布'}
  const vars=['page','card','shade','base','sub','edge','accent','focus','nav','navText','soft','cta','ctaText','title','hero']
  const root=document.documentElement
+ const defaultBack='#d4a550'
+ const channels=['R','G','B']
+ const clamp=(n,max)=>Math.max(0,Math.min(max,n))
+ function frame(target,asset){
+  target.classList.toggle('artCover',asset?.fit==='cover')
+  target.style.setProperty('--art-fit',asset?.fit==='cover'?'cover':'contain')
+  target.style.setProperty('--art-at',(asset?.x??50)+'% '+(asset?.y??50)+'%')
+ }
+ function fitControls(id,label){
+  return `<div id="${id}Fit" class="fitControls" hidden>
+   <div role="group" aria-label="${label}显示方式">
+    <button data-fit="contain">完整显示</button><button data-fit="cover">铺满</button>
+   </div>
+   <span>拖动图片调整位置</span><button class="centerArt">居中</button>
+  </div>`
+ }
  let current={skin:'gold'},previous,activeUrl,cleanup=()=>{},db
  function store(value){
   return new Promise((resolve,reject)=>{
@@ -45,6 +61,7 @@ const skins=(()=>{
   if(activeUrl)URL.revokeObjectURL(activeUrl)
   activeUrl=skin!=='gold'&&obj[skin]?URL.createObjectURL(obj[skin].file):null
   root.classList.toggle('hasArt',!!activeUrl)
+  frame(root,obj[skin])
   if(activeUrl)root.style.setProperty('--art','url("'+activeUrl+'")')
   else root.style.removeProperty('--art')
  }
@@ -62,22 +79,31 @@ const skins=(()=>{
  const ready=load()
  const channel=new BroadcastChannel('tutu.appearance')
  channel.onmessage=async()=>{if(db){current=await store()||current;paint(current)}}
- function open(host,previewOnly=false){
+ function open(host){
   cleanup()
   let draft={...current},urls=[],disposed=false,revision=0
-  host.innerHTML=`<section class="panel" ${previewOnly?'hidden':''}>
+  host.innerHTML=`<section class="panel">
     <h2>软件皮肤</h2><p>主题和图片保存在本机。应用后可撤销上次更改。</p>
     <div class="choices">${Object.entries(names).map(([key,v],i)=>'<button data-skin-choice="'+key+'"><span class="swatch" style="background:'+['linear-gradient(120deg,#17171d 60%,#e7c487 60%)','linear-gradient(120deg,#81d8cf 60%,#f8f5d6 60%)','linear-gradient(120deg,#f9dbe5,#a3c4fa,#c8f5da)'][i]+'"></span>'+v+'</button>').join('')}</div>
-    <div class="mini"><b>天凤对局查询</b><span>查询</span></div>
+    <div class="mini"><div id="heroPreview" class="artPreview"><img alt="首页主图预览" draggable="false"></div><b>天凤大厅</b><span>进入天凤</span></div>
+    ${fitControls('hero','主图')}
     <div class="row" id="artChooser"><label class="tool">更换首页主图<input type="file" hidden data-file="hero" accept="image/jpeg,image/png,image/webp"></label><button id="unsetArt">移除主图</button></div>
     <p id="skinTips"></p><div class="row"><button class="primary" id="applySkin">应用主题</button><button id="cancelSkin">取消</button><button id="undoSkin">撤销</button></div>
     <p id="skinNote" role="status"></p></section>
    <section class="panel"><h2>外观与声音</h2>
-    <p>组合预览桌布和牌背。请在天凤内应用设置。</p>
-    <div class="tableArt"><div>${'<i></i>'.repeat(8)}</div></div>
-    <div class="row">${[['cloth','桌布'],['back','牌背']].map(([key,v])=>'<label class="tool">'+v+'<input type="file" hidden data-file="'+key+'" accept="'+'image/jpeg,image/png,image/webp'+'"></label>').join('')}</div>
-    <p id="assets"></p>
+    <p>预览桌布和牌背颜色，实际对局请在天凤内设置。</p>
+    <div id="clothPreview" class="tableArt artPreview"><img alt="桌布预览" draggable="false"><div aria-hidden="true">${'<i></i>'.repeat(8)}</div></div>
+    ${fitControls('cloth','桌布')}
+    <div class="row"><label class="tool">选择桌布<input type="file" hidden data-file="cloth" accept="image/jpeg,image/png,image/webp"></label><span id="assets"></span></div>
     <details id="clothLink"><summary>使用桌布网址</summary><p>预览时会访问该图片地址。请使用可信的 HTTPS 直链。</p><div class="row"><input id="clothURL" aria-label="桌布地址" type="url" placeholder="https://…/table.jpg"><button id="readCloth">预览</button><button id="copyCloth">复制地址</button></div></details>
+    <section class="backColor" aria-label="牌背颜色">
+     <div class="row"><h4>牌背颜色</h4><input type="color" id="backPicker" aria-label="选择牌背颜色"><output id="backHex"></output><button id="resetBack" title="恢复默认牌背颜色">重置</button></div>
+     ${channels.map(c=>`<div class="rgbLine">
+      <label for="back${c}">${c}</label>
+      <input type="range" min="0" max="255" id="back${c}" aria-label="牌背 ${c}">
+      <input type="number" id="value${c}" min="0" max="255" step="1" aria-label="牌背 ${c} 数值">
+     </div>`).join('')}
+    </section>
     <h4>天凤语音包 · SE</h4>
     <div class="row"><input id="voiceURL" type="url" placeholder="https://…/se.json" aria-label="语音包配置地址"><button id="readVoice">读取</button><label class="tool">导入 JSON<input type="file" hidden id="voiceFile" accept=".json,application/json"></label></div>
     <div class="row" id="voiceButtons"></div><audio controls hidden preload="none" style="max-width:100%"></audio>
@@ -88,6 +114,100 @@ const skins=(()=>{
   function stop(){audio.pause();audio.removeAttribute('src');audio.load();urls.forEach(u=>URL.revokeObjectURL(u));urls=[]}
   cleanup=()=>{disposed=true;stop();paint(current)}
   function url(asset){if(!asset)return '';const u=URL.createObjectURL(asset.file);urls.push(u);return u}
+  const slot=id=>id==='hero'?draft.skin:'cloth'
+  function updateFrame(id,src){
+   const view=find('#'+id+'Preview'),image=view.querySelector('img')
+   const controls=find('#'+id+'Fit')
+   controls.hidden=!src
+   image.hidden=!src
+   if(src)image.src=src
+   else image.removeAttribute('src')
+   if(id==='cloth')view.style.setProperty('--art',src?'url("'+src+'")':'none')
+   showFit(id)
+  }
+  function showFit(id){
+   const asset=draft[slot(id)],view=find('#'+id+'Preview'),controls=find('#'+id+'Fit')
+   const cover=asset?.fit==='cover'
+   frame(id==='hero'?root:view,asset)
+   view.classList.toggle('movable',cover)
+   view.tabIndex=cover?0:-1
+   for(const b of controls.querySelectorAll('[data-fit]')){
+    b.setAttribute('aria-pressed',String((b.dataset.fit==='cover')===cover))
+   }
+   controls.querySelector('span').hidden=controls.querySelector('.centerArt').hidden=!cover
+  }
+  for(const id of ['cloth','hero']){
+   const view=find('#'+id+'Preview'),image=view.querySelector('img'),controls=find('#'+id+'Fit')
+   let drag
+   function adjust(changes){
+    const key=slot(id)
+    if(!draft[key])return
+    // Current and draft share the source file, never mutate the saved position.
+    draft[key]={...draft[key],...changes}
+    showFit(id)
+    msg(id==='hero'?'点击「应用主题」保存主图。':'点击「保存素材」保存桌布。',id==='cloth')
+   }
+   controls.onclick=e=>{
+    if(e.target.dataset.fit)adjust({fit:e.target.dataset.fit})
+    if(e.target.classList.contains('centerArt'))adjust({x:50,y:50})
+   }
+   view.onpointerdown=e=>{
+    if(!view.classList.contains('movable')||!image.naturalWidth||e.button!==0||!e.isPrimary)return
+    const asset=draft[slot(id)]
+    const scale=Math.max(view.clientWidth/image.naturalWidth,view.clientHeight/image.naturalHeight)
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,left:asset.x??50,top:asset.y??50,
+     dx:scale*image.naturalWidth-view.clientWidth,dy:scale*image.naturalHeight-view.clientHeight}
+    view.setPointerCapture(e.pointerId)
+   }
+   view.onpointermove=e=>{
+    if(drag?.id!==e.pointerId)return
+    const {x,y,left,top,dx,dy}=drag
+    adjust({x:dx>0.5?clamp(left-(e.clientX-x)*100/dx,100):left,
+            y:dy>0.5?clamp(top-(e.clientY-y)*100/dy,100):top})
+   }
+   view.onlostpointercapture=()=>{drag=null}
+   view.onkeydown=e=>{
+    if(!view.classList.contains('movable'))return
+    const delta={ArrowLeft:[5,0],ArrowRight:[-5,0],ArrowUp:[0,5],ArrowDown:[0,-5]}[e.key]
+    if(!delta)return
+    e.preventDefault()
+    const asset=draft[slot(id)]
+    adjust({x:clamp((asset.x??50)+delta[0],100),y:clamp((asset.y??50)+delta[1],100)})
+   }
+  }
+  const picker=find('#backPicker')
+  const rgb=()=> (draft.backColor||defaultBack).slice(1).match(/../g).map(v=>parseInt(v,16))
+  function displayBack(){
+   const color=draft.backColor||defaultBack
+   picker.value=color
+   find('#backHex').textContent=color.toUpperCase()
+   find('.tableArt').style.setProperty('--back-color',color)
+   const values=rgb()
+   channels.forEach((c,i)=>{
+    const slider=find('#back'+c),box=find('#value'+c)
+    if(slider.valueAsNumber!==values[i])slider.value=values[i]
+    if(box.valueAsNumber!==values[i])box.value=values[i]
+    const at=v=>'rgb('+values.map((value,k)=>k===i?v:value).join(',')+')'
+    slider.style.background='linear-gradient(90deg,'+at(0)+','+at(255)+')'
+   })
+  }
+  function previewBack(hex){
+   draft.backColor=hex
+   displayBack()
+   msg('点击「保存素材」保存牌背颜色。',true)
+  }
+  picker.oninput=()=>previewBack(picker.value)
+  find('#resetBack').onclick=()=>previewBack(defaultBack)
+  channels.forEach((c,i)=>{
+   const slider=find('#back'+c),box=find('#value'+c)
+   slider.oninput=box.oninput=e=>{
+    if(!Number.isFinite(e.target.valueAsNumber))return
+    const values=rgb()
+    values[i]=clamp(Math.round(e.target.valueAsNumber),255)
+    previewBack('#'+values.map(n=>n.toString(16).padStart(2,'0')).join(''))
+   }
+   box.onblur=displayBack
+  })
   function render(){
    stop()
    paint(draft)
@@ -96,10 +216,10 @@ const skins=(()=>{
    find('#unsetArt').disabled=!draft[draft.skin]
    find('#undoSkin').disabled=!previous
    find('#skinTips').textContent=draft.skin==='gold'?'内置主图与署名随月下黑金显示。':draft.skin==='auto'?'选择桌布自动取色。首页主图可单独选择。':'薄荷蓝绿与奶酪色，默认无主图。'
-   const cloth=url(draft.cloth),back=url(draft.back)
-   find('.tableArt').style.backgroundImage=cloth?'url('+cloth+')':''
-   host.querySelectorAll('.tableArt i').forEach(t=>t.style.backgroundImage=back?'url('+back+')':'')
-   find('#assets').textContent=['cloth','back'].map(k=>draft[k]?.file.name).filter(Boolean).join(' / ')||'支持 PNG、JPG、WebP 图片'
+   updateFrame('hero',activeUrl)
+   updateFrame('cloth',url(draft.cloth))
+   displayBack()
+   find('#assets').textContent=draft.cloth?.file.name||'支持 PNG、JPG、WebP 图片'
    find('#clothURL').value=draft.cloth?.address||''
    find('#copyCloth').disabled=!draft.cloth?.address
    if(draft.cloth?.address)find('#clothLink').open=true
@@ -207,7 +327,7 @@ const skins=(()=>{
    try{
     await store(next)
     previous=current;current=next
-    draft=restore?{...next}:media?{...draft,cloth:next.cloth,back:next.back,voice:next.voice}:{...next,cloth:draft.cloth,back:draft.back,voice:draft.voice}
+    draft=restore?{...next}:media?{...draft,cloth:next.cloth,backColor:next.backColor,voice:next.voice}:{...next,cloth:draft.cloth,backColor:draft.backColor,voice:draft.voice}
     channel.postMessage('updated')
     if(disposed){paint(current);return}
     render();msg('已保存到本机。',media)
@@ -216,12 +336,11 @@ const skins=(()=>{
   host.querySelectorAll('[data-skin-choice]').forEach(b=>b.onclick=()=>{draft.skin=b.dataset.skinChoice;render();msg('预览中，点击「应用主题」保存。')})
   find('#unsetArt').onclick=()=>{delete draft[draft.skin];render()}
   find('#cancelSkin').onclick=()=>{revision++;draft={...current};render();msg('已取消更改。')}
-  find('#applySkin').onclick=()=>save({...draft,back:current.back,voice:current.voice,cloth:draft.skin==='auto'?draft.cloth:current.cloth})
-  find('#saveArt').onclick=()=>save({...current,skin:current.skin==='auto'&&!draft.cloth?'gold':current.skin,cloth:draft.cloth,back:draft.back,voice:draft.voice},true)
-  find('#clearMedia').onclick=()=>{revision++;delete draft.back;delete draft.cloth;delete draft.voice;if(draft.skin==='auto')draft.skin='gold';render();msg('已清空预览，点击保存素材确认。',true)}
+  find('#applySkin').onclick=()=>save({...draft,backColor:current.backColor,voice:current.voice,cloth:draft.skin==='auto'?draft.cloth:current.cloth})
+  find('#saveArt').onclick=()=>save({...current,skin:current.skin==='auto'&&!draft.cloth?'gold':current.skin,cloth:draft.cloth,back:undefined,backColor:draft.backColor,voice:draft.voice},true)
+  find('#clearMedia').onclick=()=>{revision++;delete draft.backColor;delete draft.cloth;delete draft.voice;if(draft.skin==='auto')draft.skin='gold';render();msg('已清空预览，点击保存素材确认。',true)}
   find('#undoSkin').onclick=()=>save({...previous},false,true)
   render()
  }
  return {ready,open,close(){cleanup();cleanup=()=>{}}}
 })()
-

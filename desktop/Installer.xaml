@@ -62,10 +62,10 @@
      </TextBlock>
      <Path Fill="#FFDA9F" Margin="168,3,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Data="M12,0 Q13,11 24,12 Q13,13 12,24 Q11,13 0,12 Q11,11 12,0 M28,22 Q29,27 34,28 Q29,29 28,34 Q27,29 22,28 Q27,27 28,22"/>
     </Grid>
-    <TextBlock FontSize="25" FontWeight="SemiBold" Margin="3,1,0,0" Text="天凤对局查询"/>
+    <TextBlock FontSize="25" FontWeight="SemiBold" Margin="3,1,0,0" Text="天凤对局与复盘"/>
     <StackPanel Orientation="Horizontal" Margin="4,17,0,0">
      <Rectangle Fill="#FFD394" Height="2" Width="23" Margin="0,0,11,0"/>
-     <TextBlock FontFamily="Segoe UI" FontSize="14" Foreground="#FFEBDF" Text="v1.4.2    /    Windows  x64"/>
+     <TextBlock FontFamily="Segoe UI" FontSize="14" Foreground="#FFEBDF" Text="v1.5.0    /    Windows  x64"/>
     </StackPanel>
    </StackPanel>
   </Grid>

@@ -65,7 +65,7 @@ internal sealed class UpdatePackage {
     }
     internal static HttpClient Client() {
         var client=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false});
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("TuTuTenhou/1.4.2");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("TuTuTenhou/1.5.0");
         return client;
     }
     internal static async Task<UpdatePackage> Latest(HttpClient client,Version current,CancellationToken ct) {
@@ -189,6 +189,7 @@ sealed partial class Tutu {
         }finally{updating=false;}
     }
     void ApplyUpdate(){
+        if(dirtyNotes){Notify("ready");MessageBox.Show(this,"请先保存牌谱笔记，或离开牌谱库放弃更改。",Title);return;}
         if(playing!=null && !playing.IsDisposed){Notify("ready"); MessageBox.Show(this,"请先结束对局并关闭天凤窗口，再安装更新。",Title);return;}
         if(importing){Notify("ready");MessageBox.Show(this,"请等待年度日志导入完成。",Title);return;}
         try{

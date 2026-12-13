@@ -25,10 +25,13 @@ sealed partial class Tutu {
         if(playing!=null && !playing.IsDisposed){
             playing.ClosingApp=true;
             playing.Close();
-            if(!playing.IsDisposed)return false;
+            if(playing!=null&&!playing.IsDisposed)return false;
         }
         if(playback!=null)playback.Close();
         return true;
+    }
+    void ReportSession(){
+        WatchPost(new {type="play-session",active=playing!=null&&!playing.IsDisposed});
     }
     void PlayInfo(string text){WatchPost(new {type="play-status",text});}
     void Replay(string query){
@@ -41,6 +44,14 @@ sealed partial class Tutu {
         if(!json.StartsWith("{"))return false;
         PlayRequest req;
         try{req=new JavaScriptSerializer().Deserialize<PlayRequest>(json);}catch{return false;}
+        if(req.type=="play-state"){ReportSession();return true;}
+        if(req.type=="play-focus"){
+            if(playing!=null&&!playing.IsDisposed){
+                if(playing.WindowState==FormWindowState.Minimized)playing.WindowState=FormWindowState.Normal;
+                playing.Activate();
+            }
+            ReportSession();return true;
+        }
         if(req.type=="play-stop"){if(playing!=null&&!playing.IsDisposed)playing.Pause();return true;}
         if(req.type!="play-open"&&req.type!="play-clear"&&req.type!="play-replay")return false;
         if(req.type=="play-replay"){
@@ -52,7 +63,7 @@ sealed partial class Tutu {
         if(clearing){PlayInfo("正在清除资料，请稍候。");return true;}
         string folder=Path.Combine(home,"GameProfiles",req.profile);
         if(playing!=null && !playing.IsDisposed){
-            if(req.type=="play-clear" || folder!=playing.Folder || req.temporary!=playing.Temporary){
+            if(req.previous || req.type=="play-clear" || folder!=playing.Folder || req.temporary!=playing.Temporary){
                 PlayInfo("请先结束并关闭原来的对局窗口，再切换登录方式、玩家或清除资料。");return true;
             }
             if(playing.WindowState==FormWindowState.Minimized)playing.WindowState=FormWindowState.Normal;
@@ -62,7 +73,9 @@ sealed partial class Tutu {
         if(offline){PlayInfo("当前为离线模式，进入大厅需要联网。");return true;}
         playing=new PlayWindow(this,folder,req.temporary,null,req.owner);
         if(req.previous)playing.Text="兔兔 · 默认档案 · 补收 "+req.owner+" 的牌谱";
+        playing.FormClosed+=(s,e)=>{playing=null;ReportSession();};
         playing.Show();
+        ReportSession();
         return true;
     }
     async void ClearGame(string folder){
@@ -135,6 +148,11 @@ sealed partial class Tutu {
             lastBatch=null;
             paused=false;scanTimer.Start();Scan();
         }
+        void ArchiveStatus(string text){
+            archiveState.Text=text;
+            if(!Temporary&&!String.IsNullOrEmpty(owner)&&app.playing==this)
+                app.WatchPost(new {type="archive-status",owner,text});
+        }
         void Scan(){
             if(scan==null||scan.IsCompleted)scan=ReadPersonal();
         }
@@ -171,9 +189,9 @@ sealed partial class Tutu {
                 }else if(list.foreign)status="未匹配档案昵称，请核对";
                 if(rejected>0||list.unknown)status+=" · 有未识别的记录";
                 if(list.waiting)status="等待结算 · 赛后自动归档";
-                archiveState.Text=status;
+                ArchiveStatus(status);
                 lastBatch=value;
-            }catch{if(!IsDisposed&&!paused)archiveState.Text="自动归档稍后重试";}
+            }catch{if(!IsDisposed&&!paused)ArchiveStatus("自动归档稍后重试");}
         }
         class ReplayList {
             public object[] items {get;set;}

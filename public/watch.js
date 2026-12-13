@@ -1,9 +1,5 @@
 function leaveLobby(){
- window.closeDesk?.()
- el('lookup').hidden=false
- el('lobby').hidden=true
- el('home').classList.add('active')
- el('watchNav').classList.remove('active')
+ return hub.enter('home')
 }
 ;(()=>{
  if(location.search==='?tools')return
@@ -87,8 +83,7 @@ function leaveLobby(){
   bridge?.postMessage({type:'watch-preferences',tray:opts.tray,alerts:opts.alerts})
  }
  function view(){
-  window.closeDesk?.();el('lookup').hidden=true;lobby.hidden=false
-  el('home').classList.remove('active');el('watchNav').classList.add('active')
+  if(!hub.enter('watchNav'))return
   pins();draw();refresh()
  }
  el('watchNav').onclick=view
@@ -185,7 +180,7 @@ function leaveLobby(){
   if(m.type==='watch-tick')refresh()
   if(m.type==='watch-open')fromAlert()
   if(m.type==='watch-lobby'){modal.close();view()}
-  if(m.type==='watch-player'){modal.close();leaveLobby();query(m.id)}
+  if(m.type==='watch-player'){modal.close();if(leaveLobby())query(m.id)}
  })
  if(!bridge)setInterval(refresh,45000)
  configure();if(opts.alerts)refresh()

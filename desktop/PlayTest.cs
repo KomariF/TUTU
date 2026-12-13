@@ -38,27 +38,46 @@ sealed partial class Tutu {
           localStorage.log2='invalid';");
         await Task.Delay(3500);
         if(await main.ExecuteScriptAsync("document.querySelectorAll('.book').length")!="0")throw new Exception("Imported unfinished/foreign");
+        await main.ExecuteScriptAsync("document.querySelector('#gameNav').click()");
+        var elapsed=System.Diagnostics.Stopwatch.StartNew();
         await control.ExecuteScriptAsync("first.sc='0,45.0,0,0,0,-36.7,0,-8.3';localStorage.log0=JSON.stringify(first)");
+        await WaitUntil(async()=>await main.ExecuteScriptAsync("document.querySelector('.recentGame a')?.href.endsWith('&tw=2') && document.querySelector('#playMessage').textContent.includes('归档')")=="true");
+        Console.WriteLine("PASS live archive notification and recent replay");
+        await main.ExecuteScriptAsync("document.querySelector('#libraryNav').click()");
         await WaitUntil(async()=>await main.ExecuteScriptAsync("document.querySelector('.book .pill')?.innerText==='本人视角'")=="true");
         await main.ExecuteScriptAsync("document.querySelector('.book').open=true");
         await WaitUntil(async()=>await main.ExecuteScriptAsync("document.querySelector('.book a')?.href.endsWith('&tw=2') && document.querySelector('.book summary').innerText.includes('+45.0')")=="true");
-        Console.WriteLine("PASS automatic post-settlement import and perspective");
+        if(elapsed.ElapsedMilliseconds>=10000)throw new Exception("Sanma archive exceeded 10 s");
+        Console.WriteLine("PASS sanma settlement to home and library in "+elapsed.ElapsedMilliseconds+" ms");
+        // The next result arrives while the library stays open. Its seat is
+        // independent of finishing position. No manual refresh is allowed.
+        await control.ExecuteScriptAsync(@"window.second={log:'2026121422gm-0009-0000-11223355',oya:3,uname:['兔兔','青','白','南']};
+          localStorage.lognext='6';localStorage.log5=JSON.stringify(second);");
+        await Task.Delay(3500);
+        if(await main.ExecuteScriptAsync("document.querySelectorAll('.book').length")!="1")throw new Exception("Unfinished yonma");
+        elapsed.Restart();
+        await control.ExecuteScriptAsync("second.sc='0,-18,0,12,0,45,0,-39';localStorage.log5=JSON.stringify(second)");
+        await WaitUntil(async()=>await main.ExecuteScriptAsync("document.querySelectorAll('.book').length===2 && document.querySelector('.book summary').innerText.includes('-18.0')")=="true");
+        await main.ExecuteScriptAsync("document.querySelector('#gameNav').click()");
+        await WaitUntil(async()=>await main.ExecuteScriptAsync("document.querySelector('.recentGame a')?.href.endsWith('11223355&tw=1')")=="true");
+        if(elapsed.ElapsedMilliseconds>=10000)throw new Exception("Yonma archive exceeded 10 s");
+        Console.WriteLine("PASS yonma settlement to library and home in "+elapsed.ElapsedMilliseconds+" ms");
         await main.ExecuteScriptAsync("document.querySelector('#libraryNav').click()");
         await control.ExecuteScriptAsync("localStorage.log3=JSON.stringify({...first,log:'2026121420gm-0009-0000-11223344',oya:0,uname:['兔兔','青','白','南'],sc:'0,-18,0,12,0,45,0,-39'})");
         playing.Close();
         await WaitUntil(async()=>{await Task.Delay(5);return playing.IsDisposed;});
         await main.ExecuteScriptAsync("document.querySelector('#libraryNav').click()");
-        await WaitUntil(async()=>await main.ExecuteScriptAsync("document.querySelectorAll('.book').length===2")=="true");
+        await WaitUntil(async()=>await main.ExecuteScriptAsync("document.querySelectorAll('.book').length===3")=="true");
         Console.WriteLine("PASS close flush");
         control=await Fixture();
         await Task.Delay(3600);
         await main.ExecuteScriptAsync("document.querySelector('#libraryNav').click()");
-        await WaitUntil(async()=>await main.ExecuteScriptAsync("document.querySelectorAll('.book').length===2")=="true");
+        await WaitUntil(async()=>await main.ExecuteScriptAsync("document.querySelectorAll('.book').length===3")=="true");
         await main.ExecuteScriptAsync("document.querySelector('#settings').click();document.querySelector('#unbind').click()");
         await control.ExecuteScriptAsync(@"localStorage.log4=JSON.stringify({...JSON.parse(localStorage.log0),log:'2026121421gm-0051-0000-55555555'})");
         await Task.Delay(3600);
         await main.ExecuteScriptAsync("document.querySelector('#mine').value='兔兔';document.querySelector('#bind').click()");
-        await WaitUntil(async()=>await main.ExecuteScriptAsync("document.querySelectorAll('.book').length===2")=="true");
+        await WaitUntil(async()=>await main.ExecuteScriptAsync("document.querySelectorAll('.book').length===3")=="true");
         Console.WriteLine("PASS reopen, deduplication, stop collecting");
     }
     internal static int RunPlayTest(){
@@ -74,6 +93,12 @@ sealed partial class Tutu {
                     await main.ExecuteScriptAsync("document.querySelector('#gameNav').click();document.querySelector('#play').click()");
                     await WaitUntil(async()=>await main.ExecuteScriptAsync("document.querySelector('#playMessage')?.textContent.includes('离线')")=="true");
                     Console.WriteLine("PASS offline bridge");
+                    await main.ExecuteScriptAsync("document.querySelector('#rankNav').click()");
+                    await WaitUntil(async()=>await main.ExecuteScriptAsync("!document.querySelector('#rankRetry').hidden")=="true");
+                    await main.ExecuteScriptAsync("document.querySelector('#rankRetry').click()");
+                    await WaitUntil(async()=>await main.ExecuteScriptAsync("!document.querySelector('#rankRetry').hidden")=="true");
+                    await main.ExecuteScriptAsync("document.querySelector('#gameNav').click()");
+                    Console.WriteLine("PASS offline ranking fallback");
                     app.playing=new PlayWindow(app,Path.Combine(app.home,"TestGame"),true,null){Opacity=0,ShowInTaskbar=false};
                     var window=app.playing;
                     window.Show();
@@ -85,12 +110,19 @@ sealed partial class Tutu {
                     var web=game.CoreWebView2;
                     Console.WriteLine(web.DocumentTitle);
                     if(web.Settings.AreHostObjectsAllowed||web.Settings.IsWebMessageEnabled||!web.Profile.IsInPrivateModeEnabled||web.Environment.UserDataFolder==main.Environment.UserDataFolder)throw new Exception("Isolation");
+                    app.ReportSession();
+                    await WaitUntil(async()=>await main.ExecuteScriptAsync("document.querySelector('#play').innerText.includes('返回天凤')")=="true");
+                    window.WindowState=FormWindowState.Minimized;
+                    await main.ExecuteScriptAsync("for(let i=0;i<3;i++)document.querySelector('#play').click()");
+                    await WaitUntil(async()=>{await Task.Yield();return window.WindowState!=FormWindowState.Minimized;});
+                    if(app.playing!=window||app.playing.IsDisposed)throw new Exception("Lost original game");
+                    Console.WriteLine("PASS three returns focus the same game");
                     await main.ExecuteScriptAsync("document.querySelector('#home').click()");
                     await Task.Delay(500);
                     if(window.IsDisposed||web.Source.IndexOf("https://tenhou.net/")!=0)throw new Exception("Game lost");
                     using(var output=File.Create("game.png"))await web.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,output);
                     Console.WriteLine("PASS isolated official view and return");
-                    app.playing.Dispose();
+                    app.playing.Dispose();app.ReportSession();
                     await app.TestPersonal();
                     result=0;
                 }catch(Exception e){Console.WriteLine(e);Console.WriteLine(app.browser.Source);}

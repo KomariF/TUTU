@@ -1,4 +1,5 @@
 import {initLibrary,addPersonal,addPublic,validName,removeGame} from './archive.mjs'
+import {rankingSource} from './rankings.mjs'
 import {watchSource} from './watch.mjs'
 import {DatabaseSync} from 'node:sqlite'
 import {spawn} from 'node:child_process'
@@ -78,6 +79,11 @@ if(isMainThread){
     })
     if(info.id!==id||!info.rows)throw Error()
     addPublic(library,id,info.rows)
+   }else if(action==='recent'){
+    const recent=library.prepare(`SELECT summary,log,tw,ts FROM games
+     WHERE owner=? AND removed=0 AND tw BETWEEN 0 AND 3 AND log IS NOT NULL AND log<>''
+     ORDER BY json_extract(summary,'$.time') DESC,rowid DESC LIMIT 3`).all(id)
+    return res.end(JSON.stringify({ok:true,rows:recent.map(({summary,...r})=>({...JSON.parse(summary),...r}))}))
    }else if(action==='match'){
     const hit=library.prepare('SELECT log,tw,ts FROM games WHERE owner=? AND pub=? AND removed=0').get(id,key)
     return res.end(JSON.stringify({ok:true,rows:hit||null}))
@@ -93,11 +99,22 @@ if(isMainThread){
   }catch{res.writeHead(400);res.end('{}')}
  }
  const lobby=watchSource()
+ const rankings=rankingSource()
  const server=createServer(async(req,res)=>{
  if(desktop&&req.headers.host!=='127.0.0.1:'+server.address().port){res.writeHead(403);return res.end()}
  const url=new URL(req.url,'http://localhost')
  if(url.pathname==='/personal')return importPersonal(req,res)
  if(url.pathname==='/books')return books(req,res)
+ if(url.pathname==='/rankings'){
+  res.setHeader('Content-Type','application/json; charset=utf-8')
+  res.setHeader('Cache-Control','no-store')
+  if(req.method!=='GET'||req.headers.host!=='127.0.0.1:'+server.address().port||
+     req.headers['x-tutu-board']!=='1'||req.headers['sec-fetch-site']==='cross-site'){
+   res.writeHead(403);return res.end('{}')
+  }
+  const data=process.argv.includes('--offline')?{ok:false,reason:'offline'}:await rankings(url.searchParams)
+  return res.end(JSON.stringify(data))
+ }
  if(url.pathname==='/watch'){
   res.setHeader('Content-Type','application/json; charset=utf-8')
   res.setHeader('Cache-Control','no-store')
@@ -134,7 +151,7 @@ if(isMainThread){
  worker.postMessage({key,id:url.searchParams.get('id')?.trim().slice(0,60)})
  return
  }
- const type=new Map([['/','text/html'],['/app.js','text/javascript'],['/analysis.js','text/javascript'],['/style.css','text/css'],['/watch.js','text/javascript'],['/watch.css','text/css'],['/tiles.svg','image/svg+xml'],['/theme.css','text/css'],['/theme.js','text/javascript'],['/desk.js','text/javascript'],['/moon.jpg','image/jpeg']]).get(url.pathname)
+ const type=new Map([['/','text/html'],['/app.js','text/javascript'],['/analysis.js','text/javascript'],['/style.css','text/css'],['/watch.js','text/javascript'],['/watch.css','text/css'],['/tiles.svg','image/svg+xml'],['/theme.css','text/css'],['/theme.js','text/javascript'],['/hub.js','text/javascript'],['/rankings.js','text/javascript'],['/rankings.css','text/css'],['/desk.js','text/javascript'],['/moon.jpg','image/jpeg']]).get(url.pathname)
  if(!type){res.writeHead(404);return res.end()}
  res.setHeader('Content-Type',type+'; charset=utf-8')
  fs.createReadStream(root+'public'+(url.pathname==='/'?'/index.html':url.pathname)).pipe(res)
@@ -216,4 +233,3 @@ if(isMainThread){
  catch(e){console.error(e);parentPort.postMessage({key,body:'{}'})}
  })
 }
-
