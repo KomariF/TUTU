@@ -7,12 +7,13 @@ const tmp=fs.mkdtempSync(require('node:path').join(require('node:os').tmpdir(),'
 fs.mkdirSync(tmp+'/cache')
 fs.writeFileSync(tmp+'/cache/scb20261101.log.gz',require('node:zlib').gzipSync('18:37 | 34 | 四鳳南喰赤－ | 月见(+45.0) 阿东(+12.0) 南风(-18.0) 白(-39.0)'))
 fs.writeFileSync(tmp+'/cache/scb20261031.log.gz',require('node:zlib').gzipSync([
- '17:00 | 26 | 四上南喰赤 | 兔兔(+42.0) 青空(+8.0) 流星(-16.0) 夏雨(-34.0)',
- '16:00 | 28 | 四特南喰赤 | 流星(+48.0) 青空(+7.0) 兔兔(-17.4) 夏雨(-37.6)',
- '15:00 | 16 | 四上東喰赤 | 兔兔(+37.0) 流星(+8.0) 青空(-12.0) 夏雨(-33.0)',
+ '17:00 | 26 | 四上南喰赤－ | 兔兔(+42.0) 青空(+8.0) 流星(-16.0) 夏雨(-34.0)',
+ '16:00 | 28 | 四特南喰赤－ | 流星(+48.0) 青空(+7.0) 兔兔(-17.4) 夏雨(-37.6)',
+ '15:00 | 16 | 四上東喰赤速 | 兔兔(+37.0) 流星(+8.0) 青空(-12.0) 夏雨(-33.0)',
  '14:00 | 25 | 四特南喰赤 | 青空(+44.0) 流星(+9.0) 夏雨(-18.0) 兔兔(-35.0)',
  '13:00 | 25 | 四特南喰赤 | 流星(+40.0) 兔兔(+10.0) 青空(-10.0) 夏雨(-40.0)',
- '12:00 | 15 | 三鳳南喰赤 | 兔兔(+50.0) 朝阳(-4.0) 秋月(-46.0)'
+ '12:00 | 15 | 三鳳南喰赤－ | 兔兔(+50.0) 朝阳(-4.0) 秋月(-46.0)',
+ '11:00 | 17 | 四般南喰赤－ | 兔兔(+35.0) 朝阳(+6.0) 秋月(-10.0) 青空(-31.0)'
 ].join('\n')))
 const server=spawn(process.execPath,[require.resolve('./server.mjs'),'--desktop','--offline'],{cwd:tmp,env:{...process.env,PORT:'43749'}})
 const sample=(id,name,start)=>({info:{id,starttime:start,playernum:4,playerlevel:3,playlength:2},players:[name,'阿东','南风','白'].map(name=>({name,grade:16,rate:2110}))})
@@ -116,7 +117,16 @@ const sample=(id,name,start)=>({info:{id,starttime:start,playernum:4,playerlevel
  })
  assert.deepEqual(progression,[13,710,null,-105,-90])
  const deltas=()=>p.locator('#list .gamePt').allTextContents()
- assert.deepEqual(await deltas(),['+60 PT','0 PT','+40 PT','— PT','+30 PT','+135 PT'])
+ assert.deepEqual(await deltas(),['+60 PT','0 PT','+40 PT','— PT','+30 PT','+135 PT','+30 PT'])
+ const rules=()=>p.locator('#list .gameRule').allTextContents()
+ const gameRanks=()=>p.locator('#list .gameLevel').allTextContents()
+ assert.deepEqual(await rules(),['四上南喰赤','四特南喰赤','四上东喰赤速','四特南喰赤','四特南喰赤','三凤南喰赤','四般南喰赤'])
+ assert.equal((await gameRanks())[3],'—')
+ await p.selectOption('#lengthFilter','东风')
+ assert.deepEqual(await rules(),['四上东喰赤速'])
+ await p.click('#list .gameRule')
+ assert.match(await p.innerText('dialog'),/四上東喰赤速/)
+ await p.click('#close');await p.click('#clear')
  assert.equal(await p.locator('#list .grid > b').nth(1).innerText(),'-17.4')
  await p.locator('#list .placement').nth(3).click()
  await p.selectOption('#trialLevel','13')
@@ -126,14 +136,22 @@ const sample=(id,name,start)=>({info:{id,starttime:start,playernum:4,playerlevel
  await p.evaluate(()=>record('兔兔',{mode:'四人',date:'2026-10-31 12:30',level:13,pt:1570,source:'PT 校准'}))
  await p.reload();await search('兔兔')
  assert.equal((await deltas())[3],'≈-105 PT')
+ assert.deepEqual(await gameRanks(),['≈五段','≈五段','≈五段','≈五段','≈四段','—','≈新人'])
  assert.match(await p.innerText('#currentPt'),/995\/2000/)
  if(process.env.TUTU_PT_PREVIEW)await p.locator('.logs').screenshot({path:process.env.TUTU_PT_PREVIEW})
  await p.selectOption('#rank','4')
  await p.click('#sort')
  assert.deepEqual(await deltas(),['≈-105 PT'])
+ assert.deepEqual(await gameRanks(),['≈五段'])
  await p.click('#clear')
- for(const width of [1024,901,820,761,700,390,320]){
+ for(const width of [1024,901,820,761,760,700,466,465,390,320]){
   await p.setViewportSize({width,height:830})
+  if(width===390&&process.env.TUTU_PT_MOBILE)await p.locator('.logs').screenshot({path:process.env.TUTU_PT_MOBILE})
+  assert(await p.evaluate(()=>['.gameRule','.gameLevel','.placement'].every(selector=>{
+   const head=document.querySelector('.head '+(selector==='.placement'?'.rankHeading':selector))
+   return [...document.querySelectorAll('#list '+selector)].every(el=>
+    Math.abs(head.getBoundingClientRect().left-el.getBoundingClientRect().left)<1 && el.scrollWidth<=el.clientWidth+1)
+  })),'Misaligned or clipped game columns at '+width)
   assert(await p.evaluate(()=>[...document.querySelectorAll('.grid .gamePt')].every(pt=>
    pt.getBoundingClientRect().right<=pt.parentElement.nextElementSibling.getBoundingClientRect().left
   )),'PT overlaps score at '+width)

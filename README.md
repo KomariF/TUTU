@@ -2,28 +2,30 @@
 
 查询天凤玩家战绩和升段进度，观看公开对局，接收收藏玩家的开局提醒。
 
-**[下载安装包 · Windows 10 / 11（64 位）](https://github.com/KomariF/TUTU/releases/download/v1.3.2/TuTu-Setup-1.3.2-x64.exe)**　v1.3.2　[版本说明](https://github.com/KomariF/TUTU/releases/tag/v1.3.2)
+**[下载安装包 · Windows 10 / 11（64 位）](https://github.com/KomariF/TUTU/releases/download/v1.3.3/TuTu-Setup-1.3.3-x64.exe)**　v1.3.3　[版本说明](https://github.com/KomariF/TUTU/releases/tag/v1.3.3)
 
 已安装 v1.2.0 或更高版本？打开兔兔，依次点击「检查更新」→「下载更新」→「安装并重启」。
 
 ## 首次安装
 
-1. 双击下载的 `TuTu-Setup-1.3.2-x64.exe`。
+1. 双击下载的 `TuTu-Setup-1.3.3-x64.exe`。
 2. 点击「立即安装」。想装到其他盘，先点「浏览」选择文件夹。
 3. 点击「启动兔兔」，输入完整的天凤玩家 ID，点「查询」。
 
 下次双击桌面的「兔兔」即可打开。安装包已内置 Node.js。首次启动请联网，兔兔会从天凤官方站点同步最近 43 天的日志。同步后可离线查询已缓存的对局。
 
-> 安装包未签名，Windows 可能显示「未知发布者」。可在[发布页](https://github.com/KomariF/TUTU/releases/tag/v1.3.2)核对 SHA-256。如果提示缺少 WebView2，请安装 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。
+> 安装包未签名，Windows 可能显示「未知发布者」。可在[发布页](https://github.com/KomariF/TUTU/releases/tag/v1.3.3)核对 SHA-256。如果提示缺少 WebView2，请安装 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。
 
-## 对局日志 · v1.3.2
+## 对局日志 · v1.3.3
+
+「对局类型」沿用天凤日志简写，如「四般南喰赤」「四上东喰赤速」，保留速度标记，点击对局可查看原始代码。「当时段位」显示开局前的段位估算，资料不足时显示 —。
 
 「顺位 / PT」显示每场段位战的顺位奖励或扣分，旁边的「得分」保留原始成绩。四麻上级半庄第一为 +60 PT，东风第一为 +40 PT。末位按赛前段位估算，标记为 ≈。段位不明时显示 — PT，点开对局可选段位试算，不会修改校准记录。升降段重置和级位保底可能影响实际余额。详见[天凤段级位规则](https://tenhou.net/man/)。
 
 ## 刷新战绩与更新软件
 
 - **刷新战绩**　在「对局日志」标题旁点「刷新」，兔兔会同步近期日志并重新查询当前玩家，保留筛选条件和排序。天凤日志列表至少间隔 20 分钟才会重新获取，刚结束的对局可能稍后才出现。
-- **升级旧版**　使用 v1.1.1 或更早版本时，请先退出兔兔，手动运行一次上方的 v1.3.2 安装包，沿用原安装目录。
+- **升级旧版**　使用 v1.1.1 或更早版本时，请先退出兔兔，手动运行一次上方的 v1.3.3 安装包，沿用原安装目录。
 - **检查更新**　桌面版启动时及运行期间每 30 分钟检查一次 GitHub 正式版，也可点击「检查更新」。看到提示后点「下载更新」，校验通过后点「安装并重启」。兔兔会自行下载完整安装包，保留本地战绩和设置。
 
 ## 查询历史与观战
@@ -67,7 +69,7 @@ node server.mjs
 | [Microsoft.Web.WebView2 1.0.4370.26](https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.4370.26/microsoft.web.webview2.1.0.4370.26.nupkg) | 按 ZIP 解压到 `webview/`，该目录下应有 `lib/` |
 | [WiX 3.14.1](https://api.nuget.org/v3-flatcontainer/wix/3.14.1/wix.3.14.1.nupkg) | 按 ZIP 解压到 `wix/`，该目录下应有 `tools/` |
 
-如需自定义安装封面，可将自己有权使用的 PNG 插画放在 `desktop/build/hero.png`，推荐使用 16∶9 横图。然后在项目根目录运行 `pwsh -File ./desktop/Build.ps1`。脚本会生成 `dist/TuTu-Setup-1.3.2-x64.exe`。构建不读取本机对局缓存，安装包不附带天凤日志或牌谱索引。安装向导支持手动填写路径，也可浏览并选择上级目录。自定义路径只影响程序文件，日志、收藏和段位校准保存在用户数据目录中。
+如需自定义安装封面，可将自己有权使用的 PNG 插画放在 `desktop/build/hero.png`，推荐使用 16∶9 横图。然后在项目根目录运行 `pwsh -File ./desktop/Build.ps1`。脚本会生成 `dist/TuTu-Setup-1.3.3-x64.exe`。构建不读取本机对局缓存，安装包不附带天凤日志或牌谱索引。安装向导支持手动填写路径，也可浏览并选择上级目录。自定义路径只影响程序文件，日志、收藏和段位校准保存在用户数据目录中。
 
 ## 验证观战与查询历史
 
