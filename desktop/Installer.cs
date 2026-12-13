@@ -17,11 +17,11 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("兔兔 · 安装向导")]
 [assembly: AssemblyProduct("兔兔")]
-[assembly: AssemblyVersion("1.3.3.0")]
+[assembly: AssemblyVersion("1.4.2.0")]
 
 class Installer {
     const string Key = @"HKEY_CURRENT_USER\Software\TuTuTenhou";
-    const string BuildVersion = "1.3.3";
+    const string BuildVersion = "1.4.2";
     const long MB = 1048576;
     const long Required = 160 * MB;
     readonly string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
@@ -51,7 +51,7 @@ class Installer {
         using (var stream = Resource("Hero")) if (stream != null) {
             var bitmap = new BitmapImage();
             bitmap.BeginInit(); bitmap.CacheOption=BitmapCacheOption.OnLoad;
-            bitmap.DecodePixelWidth=2200; bitmap.StreamSource=stream; bitmap.EndInit(); bitmap.Freeze();
+            bitmap.DecodePixelWidth=1290; bitmap.StreamSource=stream; bitmap.EndInit(); bitmap.Freeze();
             Get<Image>("Art").Source=bitmap;
         }
         Get<Grid>("DragArea").MouseLeftButtonDown += (s,e)=>{ if(e.LeftButton==MouseButtonState.Pressed) window.DragMove(); };
@@ -202,7 +202,7 @@ class Installer {
     public static void RunPackage(string path,IProgress<int> progress) {
         string temp=Path.Combine(Path.GetTempPath(),"Tutu-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(temp);
-        string package=Path.Combine(temp,"TuTu-1.3.3-x64.msi");
+        string package=Path.Combine(temp,"TuTu-1.4.2-x64.msi");
         try {
             using(var source=Resource("Package"))
             using(var output=new FileStream(package,FileMode.CreateNew,FileAccess.Write,FileShare.None)){

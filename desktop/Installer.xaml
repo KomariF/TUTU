@@ -24,21 +24,24 @@
   </Style>
  </Window.Resources>
  <Viewbox Stretch="Uniform">
- <Grid Width="864" Height="520" Name="Frame" Background="#1B1931">
+ <Grid Width="864" Height="520" Name="Frame" Background="#111117">
   <Grid.Clip><RectangleGeometry Rect="0,0,864,520" RadiusX="18" RadiusY="18"/></Grid.Clip>
-  <Canvas ClipToBounds="True"><Image x:Name="Art" Width="1100" Canvas.Left="-12" Canvas.Top="-24" RenderOptions.BitmapScalingMode="HighQuality"/></Canvas>
+  <Canvas ClipToBounds="True"><Image x:Name="Art" Width="815" Canvas.Left="108" Canvas.Top="-64" RenderOptions.BitmapScalingMode="HighQuality"/></Canvas>
   <Rectangle>
    <Rectangle.Fill><LinearGradientBrush StartPoint="0,0.6" EndPoint="1,0.4">
-    <GradientStop Color="#DC1A1934" Offset="0"/><GradientStop Color="#AB343055" Offset="0.29"/>
-    <GradientStop Color="#002A2848" Offset="0.585"/>
+    <GradientStop Color="#FF111117" Offset="0"/><GradientStop Color="#EA111117" Offset="0.29"/>
+    <GradientStop Color="#00111117" Offset="0.585"/>
    </LinearGradientBrush></Rectangle.Fill>
   </Rectangle>
   <Rectangle>
    <Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-    <GradientStop Color="#00171B33" Offset="0.48"/><GradientStop Color="#58171B33" Offset="0.635"/>
-    <GradientStop Color="#ED19192E" Offset="0.795"/><GradientStop Color="#FF17182D" Offset="1"/>
+    <GradientStop Color="#00171B33" Offset="0.48"/><GradientStop Color="#75101018" Offset="0.635"/>
+    <GradientStop Color="#EC101018" Offset="0.795"/><GradientStop Color="#FF101018" Offset="1"/>
    </LinearGradientBrush></Rectangle.Fill>
   </Rectangle>
+  <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,339,40,0" Background="#C0101018" CornerRadius="6" Padding="10,5">
+   <TextBlock Text="插画来源　小红书 ID：秩序菜喵" FontSize="12" Foreground="#F4E0BC"/>
+  </Border>
   <Grid Name="DragArea" Background="Transparent" Margin="0,0,0,143">
    <StackPanel Orientation="Horizontal" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="37,29,0,0">
     <Viewbox Width="31" Height="32">
@@ -62,7 +65,7 @@
     <TextBlock FontSize="25" FontWeight="SemiBold" Margin="3,1,0,0" Text="天凤对局查询"/>
     <StackPanel Orientation="Horizontal" Margin="4,17,0,0">
      <Rectangle Fill="#FFD394" Height="2" Width="23" Margin="0,0,11,0"/>
-     <TextBlock FontFamily="Segoe UI" FontSize="14" Foreground="#FFEBDF" Text="v1.3.3    /    Windows  x64"/>
+     <TextBlock FontFamily="Segoe UI" FontSize="14" Foreground="#FFEBDF" Text="v1.4.2    /    Windows  x64"/>
     </StackPanel>
    </StackPanel>
   </Grid>
@@ -74,7 +77,7 @@
    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="36"/><ColumnDefinition Width="210"/></Grid.ColumnDefinitions>
    <Grid x:Name="Options">
     <TextBlock Text="安装位置" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Top" Margin="1,10,0,0"/>
-    <Border Background="#672C2C49" BorderThickness="1" BorderBrush="#6ADCDCF0" CornerRadius="10" Height="50" Margin="0,8,0,0">
+    <Border Background="#FF1B1B21" BorderThickness="1" BorderBrush="#6ADCDCF0" CornerRadius="10" Height="50" Margin="0,8,0,0">
      <Grid>
       <Grid.ColumnDefinitions><ColumnDefinition Width="43"/><ColumnDefinition Width="*"/><ColumnDefinition Width="86"/></Grid.ColumnDefinitions>
       <Path HorizontalAlignment="Center" VerticalAlignment="Center" Stroke="#FFF1CE" StrokeLineJoin="Round" StrokeThickness="1.5" Data="M1,3 Q1,1 3,1 H8 L11,4 H19 Q21,4 21,6 V15 Q21,17 19,17 H3 Q1,17 1,15 Z M1,7 H21"/>
@@ -90,7 +93,7 @@
     <TextBlock Name="ResultText" FontSize="13" Foreground="#E1DEEF" VerticalAlignment="Center" Margin="0,43,0,0" TextTrimming="CharacterEllipsis"/>
    </Grid>
    <Button x:Name="Install" IsDefault="True" Grid.Column="2" Height="56" Margin="0,8,0,0" Foreground="#433049">
-    <Button.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#FFE9B6" Offset="0"/><GradientStop Color="#FFBD93" Offset="1"/></LinearGradientBrush></Button.Background>
+    <Button.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#FFE9B6" Offset="0"/><GradientStop Color="#E3B977" Offset="1"/></LinearGradientBrush></Button.Background>
     <StackPanel Orientation="Horizontal"><TextBlock Name="ActionLabel" FontWeight="Bold" FontSize="19" Text="立即安装"/><Path Stroke="#49334C" StrokeThickness="2" StrokeLineJoin="Round" VerticalAlignment="Center" Margin="18,3,0,0" Data="M0,7 H17 M10,0 L17,7 L10,14"/></StackPanel>
    </Button>
    <Grid Grid.ColumnSpan="3" Name="ProgressArea" Visibility="Collapsed" Margin="0,14,0,0">

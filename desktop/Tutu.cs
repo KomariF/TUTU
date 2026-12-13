@@ -13,7 +13,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly: AssemblyTitle("兔兔 · 天凤对局查询")]
 [assembly: AssemblyProduct("兔兔")]
-[assembly: AssemblyVersion("1.3.3.0")]
+[assembly: AssemblyVersion("1.4.2.0")]
 
 sealed partial class Tutu : Form {
     const string Title = "兔兔 · 天凤对局查询";
@@ -52,12 +52,13 @@ sealed partial class Tutu : Form {
         var screen = Screen.PrimaryScreen.WorkingArea;
         Size = new Size(Math.Min(1200, screen.Width), Math.Min(900, screen.Height));
         MinimumSize = new Size(420, 440);
-        BackColor = Color.FromArgb(244,247,248);
+        BackColor = Color.FromArgb(15,15,19);
+        status.ForeColor=Color.Wheat;
         status.Font = new Font("Microsoft YaHei UI", 12);
         Controls.Add(status);
         Controls.Add(browser);
         Shown += Start;
-        FormClosing += delegate { closing = true; StopWatch(); StopUpdates(); StopServer(); };
+        FormClosing += (s,e) => { if(!ClosePlay()){ e.Cancel=true; return; } closing = true; StopWatch(); StopUpdates(); StopServer(); };
     }
 
     void StopServer() {
@@ -83,6 +84,7 @@ sealed partial class Tutu : Form {
                 RedirectStandardInput = true, RedirectStandardOutput = true
             };
             config.EnvironmentVariables["PORT"] = Port;
+            config.EnvironmentVariables["TUTU_REPLAY_TOKEN"]=replayToken;
             config.EnvironmentVariables.Remove("NODE_OPTIONS");
             server = Process.Start(config);
             var ready = server.StandardOutput.ReadLineAsync();
@@ -111,7 +113,7 @@ sealed partial class Tutu : Form {
             web.WebMessageReceived += (s,e) => {
                 if (e.Source != Origin) return;
                 if (e.WebMessageAsJson == "\"import-year\"" && !importing) SelectArchive();
-                else if(!HandleWatch(e.WebMessageAsJson)) HandleUpdate(e.WebMessageAsJson);
+                else if(!HandlePlay(e.WebMessageAsJson) && !HandleWatch(e.WebMessageAsJson)) HandleUpdate(e.WebMessageAsJson);
             };
             InitUpdates(); InitWatch();
             web.Navigate(Origin);

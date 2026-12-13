@@ -1,0 +1,279 @@
+using System;
+using System.IO;
+using System.Net.Http;
+using System.Threading.Tasks;
+using System.Drawing;
+using System.Text.RegularExpressions;
+using System.Web.Script.Serialization;
+using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+sealed partial class Tutu {
+    PlayWindow playing, playback;
+    bool clearing;
+    readonly string replayToken=Guid.NewGuid().ToString("N");
+    class PlayRequest {
+        public string type {get;set;}
+        public string owner {get;set;}
+        public string profile {get;set;}
+        public bool temporary {get;set;}
+        public bool previous {get;set;}
+        public string query {get;set;}
+    }
+    bool ClosePlay(){
+        if(playing!=null && !playing.IsDisposed){
+            playing.ClosingApp=true;
+            playing.Close();
+            if(!playing.IsDisposed)return false;
+        }
+        if(playback!=null)playback.Close();
+        return true;
+    }
+    void PlayInfo(string text){WatchPost(new {type="play-status",text});}
+    void Replay(string query){
+        if(query==null|| !Regex.IsMatch(query,@"\Alog=[0-9a-zA-Z-]{10,80}(&tw=[0-3])?(&ts=[0-9]{1,2})?(&tj=[0-9]{1,3})?\z"))return;
+        if(playback!=null)playback.Close();
+        playback=new PlayWindow(this,Path.Combine(home,"ReplayProfile"),true,"https://tenhou.net/5/?"+query);
+        playback.Show();
+    }
+    bool HandlePlay(string json){
+        if(!json.StartsWith("{"))return false;
+        PlayRequest req;
+        try{req=new JavaScriptSerializer().Deserialize<PlayRequest>(json);}catch{return false;}
+        if(req.type=="play-stop"){if(playing!=null&&!playing.IsDisposed)playing.Pause();return true;}
+        if(req.type!="play-open"&&req.type!="play-clear"&&req.type!="play-replay")return false;
+        if(req.type=="play-replay"){
+            if(!offline)Replay(req.query);else MessageBox.Show(this,"天凤回放需要联网。",Title);
+            return true;
+        }
+        if(!Regex.IsMatch(req.profile??"",@"\A[0-9a-f-]{36}\z"))return true;
+        if(req.owner!=null && (req.owner.Length>40 || Regex.IsMatch(req.owner,@"^(NoName$|ID[0-9a-z]{8}-)|[\x00-\x1f]",RegexOptions.IgnoreCase)))return true;
+        if(clearing){PlayInfo("正在清除资料，请稍候。");return true;}
+        string folder=Path.Combine(home,"GameProfiles",req.profile);
+        if(playing!=null && !playing.IsDisposed){
+            if(req.type=="play-clear" || folder!=playing.Folder || req.temporary!=playing.Temporary){
+                PlayInfo("请先结束并关闭原来的对局窗口，再切换登录方式、玩家或清除资料。");return true;
+            }
+            if(playing.WindowState==FormWindowState.Minimized)playing.WindowState=FormWindowState.Normal;
+            playing.Resume(req.owner);playing.Activate();return true;
+        }
+        if(req.type=="play-clear"){ClearGame(folder);return true;}
+        if(offline){PlayInfo("当前为离线模式，进入大厅需要联网。");return true;}
+        playing=new PlayWindow(this,folder,req.temporary,null,req.owner);
+        if(req.previous)playing.Text="兔兔 · 默认档案 · 补收 "+req.owner+" 的牌谱";
+        playing.Show();
+        return true;
+    }
+    async void ClearGame(string folder){
+        if(MessageBox.Show(this,"将清除此档案的天凤登录和站点偏好。请先备份引继码。兔兔笔记与战绩会保留。","清除本机天凤数据",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+        clearing=true;
+        try{
+            using(var temp=new WebView2{Visible=false}){
+                Controls.Add(temp);
+                var env=await CoreWebView2Environment.CreateAsync(null,folder);
+                if(closing)return;
+                await temp.EnsureCoreWebView2Async(env);
+                await temp.CoreWebView2.Profile.ClearBrowsingDataAsync();
+            }
+            PlayInfo("已清除此档案的本机天凤数据。");
+        }catch{PlayInfo("清除未完成，请关闭天凤窗口后重试。");}
+        finally{clearing=false;}
+    }
+    sealed class PlayWindow : Form {
+        readonly Tutu app;
+        readonly string replay;
+        public readonly string Folder;
+        public readonly bool Temporary;
+        readonly WebView2 game=new WebView2{Dock=DockStyle.Fill};
+        readonly WebView2 side=new WebView2{Dock=DockStyle.Right,Width=310};
+        readonly ToolStripLabel state=new ToolStripLabel("正在连接天凤…");
+        readonly ToolStripButton retry=new ToolStripButton("重试"){Enabled=false};
+        // Read only the official local replay slots. No live hand, login fields,
+        // general browser storage enumeration or page-to-native message bridge.
+        const string ReadList=@"(owner=>{
+          if(location.origin!=='https://tenhou.net'||!/^\/3\/(?:index\.html)?$/.test(location.pathname))return null;
+          const items=[];
+          let foreign=false,waiting=false,unknown=false;
+          const next=Number(localStorage.getItem('lognext'))||0;
+          for(let n=0;n<40;n++){
+            const raw=localStorage.getItem('log'+((next+n)%40));
+            if(!raw)continue;
+            try{
+              const {log,oya,uname,sc}=JSON.parse(raw);
+              if(!Array.isArray(uname)||!uname[0]){unknown=true;continue}
+              if(uname[0]!==owner){foreign=true;continue}
+              if(!sc){if(n===39)waiting=true;continue}
+              if(typeof log!=='string'||log.length>80||typeof sc!=='string'||sc.length>256||
+                 !Number.isInteger(oya)||uname.length>4||uname.some(s=>s!=null&&(typeof s!=='string'||s.length>40))){
+                 unknown=true;continue
+              }
+              items.push({log,oya,uname,sc});
+            }catch{unknown=true}
+          }
+          return {items,foreign,waiting,unknown}
+        })";
+        readonly ToolStripLabel archiveState=new ToolStripLabel();
+        readonly Timer scanTimer=new Timer{Interval=3000};
+        readonly HttpClient imports=new HttpClient(new HttpClientHandler{UseProxy=false,AllowAutoRedirect=false}){Timeout=TimeSpan.FromSeconds(4)};
+        readonly string owner;
+        string lastBatch;
+        Task scan;
+        bool paused,confirmed,finishing;
+        public bool ClosingApp;
+        public void Pause(){
+            paused=true;
+            scanTimer.Stop();
+            archiveState.Text="自动归档已暂停";
+        }
+        public void Resume(string name){
+            if(Temporary||replay!=null)return;
+            if(String.IsNullOrEmpty(owner)||name!=owner){
+                archiveState.Text="切换档案后请重新打开天凤";
+                return;
+            }
+            lastBatch=null;
+            paused=false;scanTimer.Start();Scan();
+        }
+        void Scan(){
+            if(scan==null||scan.IsCompleted)scan=ReadPersonal();
+        }
+        async Task ReadPersonal(){
+            if(paused||Temporary||replay!=null||String.IsNullOrEmpty(owner)||IsDisposed||game.CoreWebView2==null)return;
+            try{
+                var web=game.CoreWebView2;
+                if(!web.Source.StartsWith("https://tenhou.net/3/",StringComparison.Ordinal))return;
+                var serializer=new JavaScriptSerializer();
+                var value=await game.ExecuteScriptAsync(ReadList+"("+serializer.Serialize(owner)+")");
+                if(IsDisposed||paused||value=="null"||value==lastBatch)return;
+                if(owner==null||value.Length>65536)return;
+                var list=serializer.Deserialize<ReplayList>(value);
+                if(list==null||list.items==null)return;
+                var status="自动归档已开启 · 本档案暂无牌谱";
+                var rejected=0;
+                if(list.items.Length>0){
+                    var json=serializer.Serialize(new {owner,items=list.items});
+                    using(var request=new HttpRequestMessage(HttpMethod.Post,Origin+"personal")){
+                        request.Headers.Authorization=new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",app.replayToken);
+                        request.Content=new StringContent(json,System.Text.Encoding.UTF8,"application/json");
+                        using(var response=await imports.SendAsync(request)){
+                            response.EnsureSuccessStatusCode();
+                            var result=serializer.Deserialize<Receipt>(await response.Content.ReadAsStringAsync());
+                            if(IsDisposed||paused)return;
+                            rejected=result.rejected;
+                            if(result.added>0){
+                                status="已归档 "+result.added+" 场";
+                                app.WatchPost(new {type="play-archived",owner,added=result.added});
+                            }else if(result.matched>0)status="个人牌谱已同步";
+                            else status="未发现可新增的牌谱";
+                        }
+                    }
+                }else if(list.foreign)status="未匹配档案昵称，请核对";
+                if(rejected>0||list.unknown)status+=" · 有未识别的记录";
+                if(list.waiting)status="等待结算 · 赛后自动归档";
+                archiveState.Text=status;
+                lastBatch=value;
+            }catch{if(!IsDisposed&&!paused)archiveState.Text="自动归档稍后重试";}
+        }
+        class ReplayList {
+            public object[] items {get;set;}
+            public bool foreign {get;set;}
+            public bool waiting {get;set;}
+            public bool unknown {get;set;}
+        }
+        class Receipt {
+            public int added {get;set;}
+            public int matched {get;set;}
+            public int rejected {get;set;}
+        }
+        async void ConfirmClose(object sender,FormClosingEventArgs e){
+            if(confirmed||replay!=null)return;
+            e.Cancel=true;
+            if(finishing)return;
+            if(MessageBox.Show(this,"关闭可能中断对局。确认已经结束并关闭天凤窗口？","兔兔",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes){
+                ClosingApp=false;
+                return;
+            }
+            finishing=true;scanTimer.Stop();
+            archiveState.Text="正在检查最后一场…";
+            await Task.Yield();
+            if(scan!=null)await Task.WhenAny(scan,Task.Delay(3000));
+            if(!IsDisposed)await Task.WhenAny(ReadPersonal(),Task.Delay(5000));
+            if(IsDisposed)return;
+            confirmed=true;
+            Close();
+            if(ClosingApp&&!app.IsDisposed)app.BeginInvoke(new Action(app.Close));
+        }
+        protected override void Dispose(bool disposing){
+            if(disposing){scanTimer.Dispose();imports.Dispose();}
+            base.Dispose(disposing);
+        }
+        public PlayWindow(Tutu host,string folder,bool temporary,string url,string name=null){
+            owner=temporary||url!=null?null:name;
+            scanTimer.Tick+=(s,e)=>Scan();
+            app=host; Folder=folder; Temporary=temporary; replay=url;
+            Icon=host.Icon; Text=url!=null?"兔兔 · 天凤回放":temporary?"兔兔 · 临时对局":"兔兔 · 天凤对局";
+            Size=new Size(1360,840);MinimumSize=new Size(760,500);StartPosition=FormStartPosition.CenterScreen;
+            WindowState=FormWindowState.Maximized;
+            BackColor=Color.FromArgb(20,20,23);
+            var bar=new ToolStrip{GripStyle=ToolStripGripStyle.Hidden,BackColor=BackColor,ForeColor=Color.Wheat,Padding=new Padding(8,4,8,4)};
+            var toggle=new ToolStripButton("同桌战绩");
+            toggle.Click+=(s,e)=>{side.Visible=!side.Visible;game.Focus();};
+            var back=new ToolStripButton("返回兔兔");
+            back.Click+=(s,e)=>{if(app.WindowState==FormWindowState.Minimized)app.WindowState=FormWindowState.Normal;app.Show();app.Activate();};
+            retry.Click+=(s,e)=>{if(game.CoreWebView2!=null)game.Reload();else StartGame();};
+            bar.Items.Add(back);if(url==null)bar.Items.Add(toggle);
+            bar.Items.Add(retry);bar.Items.Add(state);
+            if(url==null){
+                bar.Items.Add(new ToolStripSeparator());
+                bar.Items.Add(archiveState);
+                archiveState.Text=temporary?"临时使用 · 不归档":String.IsNullOrEmpty(owner)?"未设置昵称 · 不归档":"等待个人牌谱列表";
+            }
+            Controls.Add(game);if(url==null)Controls.Add(side);Controls.Add(bar);
+            Shown+=(s,e)=>{StartGame();if(url==null){side.Visible=ClientSize.Width>=1140;StartSide();}};
+            FormClosing+=ConfirmClose;
+        }
+        async void StartSide(){
+            try{
+                await side.EnsureCoreWebView2Async(app.browser.CoreWebView2.Environment);
+                var web=side.CoreWebView2;
+                web.Settings.AreHostObjectsAllowed=false;web.Settings.IsWebMessageEnabled=false;
+                web.NavigationStarting+=(s,e)=>e.Cancel=e.Uri!=Origin+"?tools";
+                web.NewWindowRequested+=(s,e)=>e.Handled=true;
+                web.Navigate(Origin+"?tools");
+            }catch{if(!IsDisposed){side.Visible=false;state.Text="侧栏不可用，可返回兔兔查询。";}}
+        }
+        static bool Official(string url){
+            Uri uri;
+            return Uri.TryCreate(url,UriKind.Absolute,out uri)&&uri.Scheme=="https"&&uri.IsDefaultPort&&uri.Host=="tenhou.net"&&uri.UserInfo=="";
+        }
+        async void StartGame(){
+            retry.Enabled=false;
+            try{
+                var env=await CoreWebView2Environment.CreateAsync(null,Folder);
+                if(IsDisposed)return;
+                var opts=env.CreateCoreWebView2ControllerOptions();
+                opts.IsInPrivateModeEnabled=Temporary;
+                await game.EnsureCoreWebView2Async(env,opts);
+                if(IsDisposed)return;
+                var web=game.CoreWebView2;
+                web.Settings.AreHostObjectsAllowed=false;web.Settings.IsWebMessageEnabled=false;
+                web.Settings.IsPasswordAutosaveEnabled=false;web.Settings.IsGeneralAutofillEnabled=false;
+                web.PermissionRequested+=(s,e)=>e.State=CoreWebView2PermissionState.Deny;
+                web.DownloadStarting+=(s,e)=>e.Cancel=true;
+                web.NavigationStarting+=(s,e)=>{e.Cancel=!Official(e.Uri);};
+                web.NewWindowRequested+=(s,e)=>{
+                    e.Handled=true;
+                    if(e.IsUserInitiated&&Official(e.Uri)&&replay==null)app.Replay(new Uri(e.Uri).Query.TrimStart('?'));
+                };
+                web.NavigationCompleted+=(s,e)=>{
+                    if(IsDisposed)return;
+                    retry.Enabled=!e.IsSuccess||e.HttpStatusCode>=400;
+                    if(!retry.Enabled&&!paused&&!String.IsNullOrEmpty(owner)){lastBatch=null;scanTimer.Start();Scan();}
+                    state.Text=retry.Enabled?"连接失败，请重试":replay!=null?"天凤回放":Temporary?"临时使用 · 关闭后结束会话":"天凤官方页面 · 本机保留站点资料";
+                };
+                web.Navigate(replay??"https://tenhou.net/3/");
+            }catch{if(!IsDisposed){state.Text="天凤页面未能启动";retry.Enabled=true;}}
+        }
+    }
+}
