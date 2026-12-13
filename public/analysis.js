@@ -49,24 +49,44 @@ function record(id,obj){
 // 天凤段级位制 https://tenhou.net/man/ 。按 levels 的顺序排列。
 const ptTargets=[20,20,20,20,40,60,80,100,100,100,400,800,1200,1600,2000,2400,2800,3200,3600,4000]
 const ptModes=['四人','三人']
+const tableMinimum=[0,0,13,16]
+const gameLevels=new WeakMap()
+function gamePoints(r,level){
+ const table='般上特鳳'.indexOf(r.rule[1]),four=r.rule[0]==='四'
+ if(!/^[三四][般上特鳳][東南]/.test(r.rule)||level===20||
+    !Number.isInteger(r.rank)||r.rank<1||r.rank>(four?4:3))return null
+ const factor=r.rule[2]==='南'?1.5:1
+ if(r.rank===1)return (four?[20,40,50,60]:[30,50,70,90])[table]*factor
+ if(r.rank===2)return four?[10,10,20,30][table]*factor:0
+ if(four&&r.rank===3)return 0
+ if(!Number.isInteger(level)||level<0||level>=20)return null
+ return level<=7?0:-10*(level-7)*factor
+}
+// Walk the unfiltered log in order. A calibration only affects games played afterwards.
 function currentPoints(games,mode,history){
- const snapshots=history.filter(x=>x.mode===mode)
- const base=snapshots.find(x=>Number.isInteger(x.pt))
- const rounds=games.filter(r=>r.rule[0]===mode[0]&&(!base||r.time>base.date)).sort((a,b)=>a.time.localeCompare(b.time))
- const unknown={level:snapshots[0]?.level,pt:null}
- if(!base&&snapshots.length)return unknown
- if(!base&&rounds.length&&rounds[0].rule[1]!=='般')return unknown
- let level=base?.level??0,pt=base?.pt??0
- const four=mode==='四人'
+ const snapshots=history.filter(x=>x.mode===mode).map(x=>({...x,at:x.date.replace(/时$/,'')}))
+  .sort((a,b)=>a.at.localeCompare(b.at))
+ const rounds=games.filter(r=>r.rule[0]===mode[0]).sort((a,b)=>a.time.localeCompare(b.time))
+ let level=0,pt=0,estimated=true,index=0,calibrated=false
+ if(rounds.length&&rounds[0].rule[1]!=='般'){level=undefined;pt=null}
+ function applySnapshots(time){
+  while(index<snapshots.length&&(!time||snapshots[index].at<time)){
+   const s=snapshots[index++]
+   if(Number.isInteger(s.pt)){pt=s.pt;estimated=false;calibrated=true}
+   else if(level!==s.level||!calibrated)pt=null
+   level=s.level
+  }
+ }
  for(const r of rounds){
-  if(level===20)break
+  applySnapshots(r.time)
   const table='般上特鳳'.indexOf(r.rule[1])
-  if(table<0||!['東','南'].includes(r.rule[2])||level<[0,0,13,16][table])return unknown
-  const win=(four?[20,40,50,60]:[30,50,70,90])[table]
-  const second=four?[10,10,20,30][table]:0
-  const loss=-10*Math.max(0,level-7)
-  const delta=r.rank===1?win:r.rank===2?second:r.rank===(four?4:3)?loss:0
-  pt+=delta*(r.rule[2]==='南'?1.5:1)
+  if(level<tableMinimum[table]){level=undefined;pt=null}
+  gameLevels.set(r,level)
+  if(level===20||pt===null)continue
+  const delta=gamePoints(r,level)
+  if(delta===null){level=undefined;pt=null;continue}
+  pt+=delta
+  estimated=true
   // 级位不会降级。升降段后丢弃溢出分，从新段位的初始值开始。
   if(level<10)pt=Math.max(0,pt)
   if(pt>=ptTargets[level]||pt<0){
@@ -74,10 +94,10 @@ function currentPoints(games,mode,history){
    pt=level>=10&&level<20?ptTargets[level]/2:0
   }
  }
- if(base&&snapshots[0].date>base.date&&snapshots[0].level!==level)return unknown
- return {level,pt,estimated:!base||rounds.length>0}
+ applySnapshots()
+ return {level:level??snapshots.at(-1)?.level,pt,estimated:pt!==null&&estimated}
 }
-function renderPt(){
+function renderPt(redraw=true){
  const history=records(data.id)
  const values=ptModes.map(mode=>currentPoints(data.rows,mode,history))
  const box=el('currentPt')
@@ -91,6 +111,7 @@ function renderPt(){
   return '<button type="button" title="'+note+'" data-pt="'+i+'">'+ptModes[i][0]+'麻 <span>'+label+'</span>'+amount+'</button>'
  }).join('')
  box.onclick=e=>editPt(+(e.target.closest('button')?.dataset.pt??0),values)
+ if(redraw&&rows)draw()
 }
 function editPt(i,values){
  const mode=ptModes[i],{level,pt}=values[i]
