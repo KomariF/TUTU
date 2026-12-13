@@ -12,7 +12,7 @@ function range(){
  const fmt=s=>s.slice(0,4)+'/'+s.slice(4,6)+'/'+s.slice(6,8)
  return h?.length?(data.syncing?'同步中 · ':'')+fmt(h.at(-1))+' – '+fmt(h[0])+' · 已收录 '+new Set(h.map(x=>x.slice(0,8))).size+' 天（含部分时段）':'尚未同步日志'
 }
-el('info').onclick=()=>show('<h3>数据说明</h3>'+range()+'<p>天凤官方公开段位战日志，按日本时间记录。部分日期可能缺失，月度战绩可查覆盖详情。仅查询本地已同步的文件，不含私房、匿名 NoName 和无法区分的同名记录。</p><p>顺位旁的 PT 为段位战规则分，升降段重置和级位保底可能影响实际余额。≈ 表示按赛前段位估算，— 表示信息不足。点开末位对局可选择段位试算。得分列保留原始对局成绩。平均顺位越低越好。一位率为第一名次数除以当前筛选场数。走势从左到右由旧到新，位置越高代表名次越好。</p><a href="https://tenhou.net/sc/raw/" target="_blank" rel="noopener">官方日志与使用说明 ↗</a>')
+el('info').onclick=()=>show('<h3>数据说明</h3>'+range()+'<p>天凤官方公开段位战日志，按日本时间记录。部分日期可能缺失，月度战绩可查覆盖详情。仅查询本地已同步的文件，不含私房、匿名 NoName 和无法区分的同名记录。</p><p>顺位旁的 PT 为段位战规则分，升降段重置和级位保底可能影响实际余额。当时段位取开局前的记录和此前对局推算值，≈ 表示估算，— 表示信息不足。点开末位对局可选择段位试算。得分列保留原始对局成绩。平均顺位越低越好。一位率为第一名次数除以当前筛选场数。走势从左到右由旧到新，位置越高代表名次越好。</p><a href="https://tenhou.net/sc/raw/" target="_blank" rel="noopener">官方日志与使用说明 ↗</a>')
 function buttons(ids){return ids.map(id=>'<button data-user="'+esc(id)+'">'+esc(id)+'</button>').join('')}
 const recentKey='tutu.recentPlayers', recentLimit=6
 function readRecent(){
@@ -148,6 +148,14 @@ function render(){
  page=1;draw()
 }
 function type(r){return r.rule[0]+'人'+(r.rule[2]==='東'?'东风':'半庄')+' · '+({般:'一般',上:'上级',特:'特上',鳳:'凤凰'}[r.rule[1]]||esc(r.rule[1]))}
+function compactRule(rule){
+ return rule.replace(/[－-]+$/,'').replace('東','东').replace('鳳','凤')
+}
+function levelCell(r){
+ const label=levels[gameLevels.get(r)]
+ if(!label)return '<span class="gameLevel unknown" title="缺少赛前段位记录">—</span>'
+ return '<span class="gameLevel" title="根据段位记录和此前对局估算的赛前段位"><span class="estimate">≈</span>'+label+'</span>'
+}
 function ptLabel(delta,approx=false){
  return (delta===null?'—':(approx?'≈':'')+(delta>0?'+':'')+delta)+' PT'
 }
@@ -173,7 +181,13 @@ function pointsDetail(r){
 }
 function draw(){
  const count=Math.ceil(rows.length/10),offset=(page-1)*10
- el('list').innerHTML=rows.slice(offset,offset+10).map((r,i)=>'<button class="grid" data-i="'+(offset+i)+'"><span>'+r.time.replaceAll('-','/')+'</span><span>'+type(r)+'</span>'+placement(r)+'<b class="'+color(r.score)+'">'+score(r.score)+'</b><span>'+r.players.filter(p=>p[0]!==data.id).map(p=>esc(p[0])).join('、')+'</span><span>'+r.minutes+' 分</span><span class="arrow">›</span></button>').join('')||'<div class="empty">没有符合条件的对局，请重置筛选。</div>'
+ el('list').innerHTML=rows.slice(offset,offset+10).map((r,i)=>
+  '<button class="grid" data-i="'+(offset+i)+'"><span>'+r.time.replaceAll('-','/')+'</span>'+
+  '<span class="gameRule" title="'+type(r)+' · '+esc(r.rule)+'">'+esc(compactRule(r.rule))+'</span>'+
+  levelCell(r)+placement(r)+'<b class="'+color(r.score)+'">'+score(r.score)+'</b>'+
+  '<span class="opponents">'+r.players.filter(p=>p[0]!==data.id).map(p=>esc(p[0])).join('、')+'</span>'+
+  '<span class="duration">'+r.minutes+' 分</span><span class="arrow">›</span></button>'
+ ).join('')||'<div class="empty">没有符合条件的对局，请重置筛选。</div>'
  el('pages').innerHTML=count>1?'<button id="prev">上一页</button>'+page+' / '+count+'<button id="next">下一页</button>':'共 '+rows.length+' 场'
  if(count>1)for(const [id,d] of [['prev',-1],['next',1]]){
  el(id).disabled=page+d<1||page+d>count
@@ -183,7 +197,7 @@ function draw(){
 el('list').onclick=e=>{
  const r=rows[e.target.closest('button')?.dataset.i]
  if(!r)return
- show('<h3>'+type(r)+'</h3>'+r.time+' JST · '+r.minutes+' 分钟'+(r.log?replay(r.log):'')+'<p>规则代码　'+esc(r.rule)+'</p>'+pointsDetail(r)+r.players.map(([id,s],i)=>'<button class="item" '+(id==='NoName'?'disabled':'data-user="'+esc(id)+'"')+'>'+(i+1)+' 位　'+esc(id)+(id===data.id?'（当前）':'')+'<b class="'+color(s)+'">'+score(s)+'</b></button>').join('')+'<small>点击玩家名称可查询其日志</small>')
+ show('<h3>'+type(r)+'</h3>'+r.time+' JST · '+r.minutes+' 分钟'+(r.log?replay(r.log):'')+'<p>规则代码　'+esc(r.rule)+'　·　当时段位　'+levelCell(r)+'</p>'+pointsDetail(r)+r.players.map(([id,s],i)=>'<button class="item" '+(id==='NoName'?'disabled':'data-user="'+esc(id)+'"')+'>'+(i+1)+' 位　'+esc(id)+(id===data.id?'（当前）':'')+'<b class="'+color(s)+'">'+score(s)+'</b></button>').join('')+'<small>点击玩家名称可查询其日志</small>')
  const trial=el('trialLevel')
  if(trial)trial.onchange=()=>{el('trialPt').textContent=ptLabel(trial.value?gamePoints(r,+trial.value):null)}
 }
