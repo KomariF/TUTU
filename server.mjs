@@ -1,4 +1,6 @@
+import {initLibrary,addPersonal,addPublic,validName,removeGame} from './archive.mjs'
 import {watchSource} from './watch.mjs'
+import {DatabaseSync} from 'node:sqlite'
 import {spawn} from 'node:child_process'
 import fs from 'node:fs'
 import {gunzipSync} from 'node:zlib'
@@ -16,6 +18,7 @@ if(isMainThread){
  worker.on('message',({key,body})=>{pending.get(key)?.end(body);pending.delete(key)})
  let active='',message='',job,lastError=false
  function sync(argument,label){
+  if(process.argv.includes('--offline'))return
   active=label;message='';lastError=false
   job=spawn(process.execPath,[root+'sync.mjs',argument],{windowsHide:true,stdio:'ignore'})
   job.on('error',()=>{lastError=true;message='无法启动同步';active=''})
@@ -31,10 +34,70 @@ if(isMainThread){
  function syncing(){
  try{process.kill(Number(fs.readFileSync('cache/sync.lock','utf8')),0);return true}catch{return false}
  }
+ // A one-launch token restricts imports to this desktop process, not web content.
+ const replayToken=process.env.TUTU_REPLAY_TOKEN
+ delete process.env.TUTU_REPLAY_TOKEN
+ let library
+ function database(){
+  if(!library){
+   const db=new DatabaseSync('replays.sqlite')
+   try{initLibrary(db);library=db}catch(e){db.close();throw e}
+  }
+  return library
+ }
+ async function importPersonal(req,res){
+  res.setHeader('Content-Type','application/json; charset=utf-8')
+  res.setHeader('Cache-Control','no-store')
+  if(!desktop||!replayToken||req.method!=='POST'||req.headers.origin||req.headers.authorization!=='Bearer '+replayToken){
+   res.writeHead(403);return res.end('{}')
+  }
+  try{
+   let raw=''
+   req.setEncoding('utf8')
+   for await(const part of req){raw+=part;if(raw.length>65536)throw Error()}
+   const {owner,items}=JSON.parse(raw)
+   res.end(JSON.stringify(addPersonal(database(),owner,items)))
+  }catch{res.writeHead(400);res.end('{}')}
+ }
+ async function books(req,res){
+  res.setHeader('Content-Type','application/json; charset=utf-8')
+  res.setHeader('Cache-Control','no-store')
+  if(req.method!=='POST'||req.headers.origin!=='http://127.0.0.1:'+server.address().port){res.writeHead(403);return res.end('{}')}
+  try{
+   let raw=''
+   req.setEncoding('utf8')
+   for await(const part of req){raw+=part;if(raw.length>32000)throw Error()}
+   const {id,action,key,note,star,ts}=JSON.parse(raw)
+   if(!validName(id))throw Error()
+   database()
+   if(action==='sync'){
+    const info=await new Promise(resolve=>{
+     const n=++ticket
+     pending.set(n,{end:body=>resolve(JSON.parse(body))})
+     worker.postMessage({key:n,id})
+    })
+    if(info.id!==id||!info.rows)throw Error()
+    addPublic(library,id,info.rows)
+   }else if(action==='match'){
+    const hit=library.prepare('SELECT log,tw,ts FROM games WHERE owner=? AND pub=? AND removed=0').get(id,key)
+    return res.end(JSON.stringify({ok:true,rows:hit||null}))
+   }else if(action==='remove'){
+    // Keep a tombstone so the next scan cannot undo an explicit removal.
+    removeGame(library,id,key)
+   }else if(action==='edit'){
+    if(typeof note!=='string'||note.length>5000||typeof star!=='boolean'||(ts!==null&&(!Number.isInteger(ts)||ts<0||ts>99)))throw Error()
+    if(!library.prepare('UPDATE games SET note=?,star=?,ts=? WHERE owner=? AND k=? AND removed=0').run(note,+star,ts,id,key).changes)throw Error()
+   }else if(action!=='list')throw Error()
+   const rows=['list','sync'].includes(action)?library.prepare('SELECT k,summary,log,note,star,ts,tw,pub FROM games WHERE owner=? AND removed=0 ORDER BY json_extract(summary,\'$.time\') DESC,rowid DESC').all(id).map(({summary,...r})=>({...JSON.parse(summary),...r})):undefined
+   res.end(JSON.stringify({ok:true,rows}))
+  }catch{res.writeHead(400);res.end('{}')}
+ }
  const lobby=watchSource()
  const server=createServer(async(req,res)=>{
  if(desktop&&req.headers.host!=='127.0.0.1:'+server.address().port){res.writeHead(403);return res.end()}
  const url=new URL(req.url,'http://localhost')
+ if(url.pathname==='/personal')return importPersonal(req,res)
+ if(url.pathname==='/books')return books(req,res)
  if(url.pathname==='/watch'){
   res.setHeader('Content-Type','application/json; charset=utf-8')
   res.setHeader('Cache-Control','no-store')
@@ -71,7 +134,7 @@ if(isMainThread){
  worker.postMessage({key,id:url.searchParams.get('id')?.trim().slice(0,60)})
  return
  }
- const type=new Map([['/','text/html'],['/app.js','text/javascript'],['/analysis.js','text/javascript'],['/style.css','text/css'],['/watch.js','text/javascript'],['/watch.css','text/css'],['/tiles.svg','image/svg+xml']]).get(url.pathname)
+ const type=new Map([['/','text/html'],['/app.js','text/javascript'],['/analysis.js','text/javascript'],['/style.css','text/css'],['/watch.js','text/javascript'],['/watch.css','text/css'],['/tiles.svg','image/svg+xml'],['/theme.css','text/css'],['/theme.js','text/javascript'],['/desk.js','text/javascript'],['/moon.jpg','image/jpeg']]).get(url.pathname)
  if(!type){res.writeHead(404);return res.end()}
  res.setHeader('Content-Type',type+'; charset=utf-8')
  fs.createReadStream(root+'public'+(url.pathname==='/'?'/index.html':url.pathname)).pipe(res)

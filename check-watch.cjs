@@ -160,6 +160,54 @@ const sample=(id,name,start)=>({info:{id,starttime:start,playernum:4,playerlevel
  await p.click('#watchNav')
  await p.waitForSelector('.wg-person')
  assert.match(await p.innerText('#wg-pins'),/月见/)
+ data={...data,ok:true,asOf:Date.now()};await refresh()
+ await p.fill('#wg-id','')
+ await p.locator('#wg-id').blur()
+ fs.mkdirSync('dist',{recursive:true})
+ await p.screenshot({path:'dist/1.4.2-watch.png'})
+ const checkContrast=async()=>{
+  const ratios=await p.evaluate(()=>{
+   function lum(rgb){
+    const a=rgb.match(/[\d.]+/g).slice(0,3).map(v=>v/255).map(v=>v<=0.04045?v/12.92:((v+.055)/1.055)**2.4)
+    return a[0]*.2126+a[1]*.7152+a[2]*.0722
+   }
+   function ratio(col,bg){
+    const l1=lum(col)+.05,l2=lum(bg)+.05
+    return Math.max(l1/l2,l2/l1)
+   }
+   const sample=document.createElement('span');document.body.append(sample)
+   const css=v=>{sample.style.color='var(--'+v+')';return getComputedStyle(sample).color}
+   const head=document.querySelector('.wg-head')
+   const colors=getComputedStyle(head).backgroundImage.match(/rgb\([^)]+\)/g)
+   if(!colors||!colors.includes(css('hero')))throw Error('watch header is outside the selected palette')
+   const results={}
+   for(const sel of ['.wg-head h1','.wg-delay','#wg-pins','#wg-manage']){
+    const col=getComputedStyle(document.querySelector(sel)).color
+    results[sel]=Math.min(...colors.map(bg=>ratio(col,bg)))
+   }
+   const input=document.querySelector('#wg-id')
+   results.placeholder=ratio(getComputedStyle(input,'::placeholder').color,getComputedStyle(input).backgroundColor)
+   for(const sel of ['#wg-config','#wg-refresh','.wg-panel','.wg-join button','#wg-people']){
+    const el=document.querySelector(sel),s=getComputedStyle(el)
+    results[sel]=ratio(s.color,s.backgroundColor)
+   }
+   sample.remove()
+   return results
+  })
+  console.log('Lobby text minimum contrast',Math.min(...Object.values(ratios)).toFixed(2))
+  for(const [name,ratio] of Object.entries(ratios))assert(ratio>=4.5,name+' contrast '+ratio)
+ }
+ await checkContrast()
+ await p.click('#wg-config');await p.screenshot({path:'dist/1.4.2-watch-settings.png'});await p.click('#close')
+ await p.click('#settings');await p.click('[data-skin-choice=mint]');await p.click('#applySkin')
+ await p.waitForSelector('#skinNote:text("已保存")')
+ await p.click('#watchNav');await p.waitForSelector('.wg-person')
+ await checkContrast()
+ await p.click('#settings');await p.click('[data-skin-choice=auto]')
+ const pink=await p.evaluate(()=>{const c=document.createElement('canvas');const g=c.getContext('2d');g.fillStyle='#ff80be';g.fillRect(0,0,300,150);return c.toDataURL().split(',')[1]})
+ await p.setInputFiles('[data-file=cloth]',{name:'pink.png',mimeType:'image/png',buffer:Buffer.from(pink,'base64')})
+ await p.waitForSelector('#assets:text("pink.png")');await p.click('#applySkin');await p.waitForSelector('#skinNote:text("已保存")')
+ await p.click('#watchNav');await p.waitForSelector('.wg-person');await checkContrast()
  for(const width of [1200,820,420,390,320]){
   await p.setViewportSize({width,height:830})
   assert(await p.evaluate(()=>document.body.scrollWidth<=innerWidth),'overflow at '+width)
