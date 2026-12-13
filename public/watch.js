@@ -1,10 +1,12 @@
 function leaveLobby(){
+ window.closeDesk?.()
  el('lookup').hidden=false
  el('lobby').hidden=true
  el('home').classList.add('active')
  el('watchNav').classList.remove('active')
 }
 ;(()=>{
+ if(location.search==='?tools')return
  const bridge=window.chrome?.webview, lobby=el('lobby')
  const opts={highlight:true,alerts:false,sound:true,tray:false,...JSON.parse(localStorage.getItem('watchPrefs')||'{}')}
  const seen=new Map(JSON.parse(localStorage.getItem('watchSeen')||'[]'))
@@ -85,7 +87,7 @@ function leaveLobby(){
   bridge?.postMessage({type:'watch-preferences',tray:opts.tray,alerts:opts.alerts})
  }
  function view(){
-  el('lookup').hidden=true;lobby.hidden=false
+  window.closeDesk?.();el('lookup').hidden=true;lobby.hidden=false
   el('home').classList.remove('active');el('watchNav').classList.add('active')
   pins();draw();refresh()
  }

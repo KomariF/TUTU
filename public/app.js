@@ -117,6 +117,7 @@ el('refresh').onclick=async()=>{
   if(ticket!==seq)return
   if(!response.ok||next.id!==id||!next.hours?.length||!Array.isArray(next.rows))throw Error('data')
   data=next
+  window.dispatchEvent(new Event('tutu-refreshed'))
   el('range').textContent=range()
   el('status').textContent=data.rows.length?'':'当前玩家暂无对局。'
   fillMonths()
@@ -198,13 +199,14 @@ el('list').onclick=e=>{
  const r=rows[e.target.closest('button')?.dataset.i]
  if(!r)return
  show('<h3>'+type(r)+'</h3>'+r.time+' JST · '+r.minutes+' 分钟'+(r.log?replay(r.log):'')+'<p>规则代码　'+esc(r.rule)+'　·　当时段位　'+levelCell(r)+'</p>'+pointsDetail(r)+r.players.map(([id,s],i)=>'<button class="item" '+(id==='NoName'?'disabled':'data-user="'+esc(id)+'"')+'>'+(i+1)+' 位　'+esc(id)+(id===data.id?'（当前）':'')+'<b class="'+color(s)+'">'+score(s)+'</b></button>').join('')+'<small>点击玩家名称可查询其日志</small>')
+ window.openInLibrary?.(r)
  const trial=el('trialLevel')
  if(trial)trial.onchange=()=>{el('trialPt').textContent=ptLabel(trial.value?gamePoints(r,+trial.value):null)}
 }
 
 
 // Desktop messages carry status only. Release URLs and file paths stay in the native updater.
-if(window.chrome?.webview){
+if(location.search!=='?tools'&&window.chrome?.webview){
  const bridge=window.chrome.webview
  const check=el('checkUpdate'),box=el('updateBox'),action=el('updateAction'),bar=el('updateProgress')
  check.hidden=false

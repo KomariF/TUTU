@@ -309,6 +309,6 @@ function addSteps(box,doc,names){
  paint(1);box.append(step)
 }
 
-query('')
+if(location.search!=='?tools')query('')
 
 
