@@ -65,7 +65,7 @@ internal sealed class UpdatePackage {
     }
     internal static HttpClient Client() {
         var client=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false});
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("TuTuTenhou/1.3.1");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("TuTuTenhou/1.3.2");
         return client;
     }
     internal static async Task<UpdatePackage> Latest(HttpClient client,Version current,CancellationToken ct) {
