@@ -39,7 +39,16 @@
   return localStorage.getItem(key)
  }
  window.addEventListener('tutu-refreshed',()=>{if(owner===data?.id)sync()})
- const post=type=>bridge?.postMessage({type,owner,profile:profile(),temporary:localStorage.getItem('temporary')==='1'})
+ async function launchGame(id,previous=false){
+  const request={type:'play-open',owner,profile:id,temporary:temporary(),previous}
+  try{
+   if(!request.temporary)request.look=await skins.gameLook(id)
+   if(request.owner===owner&&request.temporary===temporary()&&!active)bridge.postMessage(request)
+  }catch{
+   const status=el(previous?'recoverNote':'playMessage')
+   if(status)status.textContent='无法读取外观，请到「我的」重新保存或恢复天凤原设置。'
+  }
+ }
  let lastImport=''
  let active=false,recentTicket=0,libraryTicket=0,refreshLibrary=null
  const temporary=()=>localStorage.getItem('temporary')==='1'
@@ -86,7 +95,7 @@
     }
     lastImport=''
     el('playMessage').textContent=''
-    post('play-open')
+    launchGame(profile())
    }
   }else{
    el('archiveMode').textContent='浏览器模式 · 自动归档需要兔兔桌面版'
@@ -148,6 +157,8 @@
    if(el('playMessage'))el('playMessage').textContent=m.text
    return
   }
+  if(m.type==='look-status')skins.report(m)
+  if(m.type==='table-size')skins.resizeTable(m).catch(()=>{if(el('lookStatus'))el('lookStatus').textContent='尺寸同步失败，请重新应用桌布。'})
   if(m.type==='play-status'){
    const message=el('playMessage')||el('recoverNote')
    if(message)message.textContent=m.text
@@ -221,7 +232,7 @@
      const previous=localStorage.getItem('play.profile.')
      if(!previous||!confirm('仅在自己的电脑上继续。将打开默认档案中的天凤，可能显示先前的登录。仅补收「'+owner+'」的已结算牌谱，不合并登录资料。'))return
      el('recoverNote').textContent='请在天凤窗口查看补收结果。'
-     bridge.postMessage({type:'play-open',owner,profile:previous,temporary:false,previous:true})
+     launchGame(previous,true)
     }
     library(token,focus)
    }
@@ -257,11 +268,11 @@
    }
    if(el('erase')){
     el('erase').disabled=!bridge
-    el('erase').onclick=()=>post('play-clear')
+    el('erase').onclick=()=>bridge.postMessage({type:'play-clear',owner,profile:profile(),temporary:temporary()})
    }
   }
   await skins.ready
-  if(token===view&&el('appearance'))skins.open(el('appearance'))
+  if(token===view&&el('appearance'))skins.open(el('appearance'),bridge?profile():null,owner)
  }
  tabs.forEach(k=>el(k).onclick=()=>open(k))
  function replayUrl(r,ts){

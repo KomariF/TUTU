@@ -42,7 +42,7 @@ $frames=foreach($n in $sizes){
 }
 foreach($frame in $frames){$ico.Write([byte[]]$frame)}
 $ico.Dispose();$img.Dispose()
-& $csc /nologo /target:winexe /platform:x64 /optimize+ /win32icon:build/Tutu.ico /win32manifest:app.manifest /out:build/app/Tutu.exe /reference:System.IO.Compression.dll,System.IO.Compression.FileSystem.dll /reference:build/app/Microsoft.Web.WebView2.Core.dll /reference:build/app/Microsoft.Web.WebView2.WinForms.dll /reference:System.Net.Http.dll,System.Web.Extensions.dll Tutu.cs Updates.cs Watch.cs Play.cs CaptionUpdate.cs Uninstall.cs
+& $csc /nologo /target:winexe /platform:x64 /optimize+ /win32icon:build/Tutu.ico /win32manifest:app.manifest /out:build/app/Tutu.exe /reference:System.IO.Compression.dll,System.IO.Compression.FileSystem.dll /reference:build/app/Microsoft.Web.WebView2.Core.dll /reference:build/app/Microsoft.Web.WebView2.WinForms.dll /reference:System.Net.Http.dll,System.Web.Extensions.dll Tutu.cs Updates.cs Watch.cs Play.cs GameLook.cs CaptionUpdate.cs Uninstall.cs
 if($LASTEXITCODE){throw 'C# compilation failed'}
 & $csc /nologo /target:winexe /platform:x64 /optimize+ /win32icon:build/Tutu.ico /win32manifest:app.manifest /define:UNINSTALL /out:build/app/Uninstall.exe Uninstall.cs
 if($LASTEXITCODE){throw 'Uninstaller compilation failed'}
@@ -51,7 +51,7 @@ if($LASTEXITCODE){throw 'Cleanup compilation failed'}
 if(Test-Path Setup.wxs){
  & "$wix/candle.exe" -nologo -arch x64 -out build/Setup.wixobj Setup.wxs
  if($LASTEXITCODE){throw 'WiX compiler failed'}
- & "$wix/light.exe" -nologo -ext WixUIExtension -cultures:zh-cn -sval -spdb -out build/TuTu-1.5.1-x64.msi build/Setup.wixobj
+ & "$wix/light.exe" -nologo -ext WixUIExtension -cultures:zh-cn -sval -spdb -out build/TuTu-1.5.2-x64.msi build/Setup.wixobj
  if($LASTEXITCODE){throw 'WiX linker failed'}
 }
 & "$PSScriptRoot/Package.ps1"

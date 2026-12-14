@@ -93,6 +93,10 @@ dialog{max-height:89vh}
 .panel input[type=checkbox]{flex:none}
 .panel .row input[type=text]{min-width:100px}
 .tableArt{position:relative;background:#144742 center/cover;border-radius:10px;margin:15px 0;min-height:165px;display:grid;place-content:center;overflow:hidden}
+#clothPreview{width:100%;aspect-ratio:1.22;min-height:0;margin-bottom:6px}
+#appearance #tableSize{font-size:12px;margin:0 0 12px;color:var(--muted)}
+#lookActions{font-size:13px;color:var(--muted);border-top:1px solid var(--edge);padding-top:12px}
+#gameRGB{font-size:12px}
 .tableArt i{display:inline-block;background:var(--back-color);width:24px;height:35px;border:2px solid ivory;border-radius:4px;box-shadow:0 3px 0 #c8c6b7}
 /* The foreground keeps the original proportions. Only the soft backdrop fills empty space. */
 .hasArt .mini{background:var(--hero)}
@@ -107,6 +111,7 @@ dialog{max-height:89vh}
 .artPreview:focus-visible{outline-offset:-3px}
 .tableArt>div{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:1px;pointer-events:none;filter:drop-shadow(0 3px 6px #0004)}
 .fitControls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px;font-size:13px}
+#tintSource{margin:14px 0 8px;color:var(--muted)}
 .fitControls>div{display:flex;gap:2px;background:var(--shade);padding:3px;border-radius:9px}
 #appearance .fitControls button{font-size:13px;border:0;padding:6px 12px;color:var(--sub);border-radius:6px}
 #appearance .fitControls [aria-pressed=true]{background:var(--card);color:var(--accent);font-weight:600;box-shadow:0 1px 4px #0002}

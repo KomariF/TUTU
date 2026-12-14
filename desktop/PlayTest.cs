@@ -28,6 +28,88 @@ sealed partial class Tutu {
         await WaitUntil(async()=>control.CoreWebView2!=null && await control.ExecuteScriptAsync("document.title==='Fixture'")=="true");
         return control;
     }
+    async Task TestGameLook(){
+        // Exercise the shipped settings UI and serialization, without starting
+        // a game or supplying a Tenhou login to the isolated browser.
+        var main=browser.CoreWebView2;
+        PlayRequest sent=null;
+        EventHandler<CoreWebView2WebMessageReceivedEventArgs> capture=(s,e)=>{
+            if(e.Source!=Origin||!e.WebMessageAsJson.StartsWith("{"))return;
+            var message=new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<PlayRequest>(e.WebMessageAsJson);
+            if(message.type=="play-open")sent=message;
+        };
+        main.WebMessageReceived+=capture;
+        await main.ExecuteScriptAsync("document.querySelector('#settings').click()");
+        await WaitUntil(async()=>await main.ExecuteScriptAsync("!!document.querySelector('#applyGame')")=="true");
+        await main.ExecuteScriptAsync(@"(async()=>{
+          window.setFile=(selector,file)=>{
+            const box=document.querySelector(selector),dt=new DataTransfer();
+            dt.items.add(file);box.files=dt.files;box.dispatchEvent(new Event('change'));
+          };
+          const color=document.querySelector('#backPicker');
+          color.value='#81d8cf';color.dispatchEvent(new Event('input'));
+          const image=await (await fetch('/moon.jpg')).blob();
+          setFile('[data-file=cloth]',new File([image],'local.jpg',{type:'image/jpeg'}));
+        })()");
+        await WaitUntil(async()=>await main.ExecuteScriptAsync("document.querySelector('#assets').textContent==='local.jpg'")=="true");
+        await main.ExecuteScriptAsync(@"setFile('#voiceFile',new File([JSON.stringify({ver:1,se:{26:{url:'https://cdn.tenhou.net/3/res/snd/26.wav'}}})],'local.json',{type:'application/json'}))");
+        await WaitUntil(async()=>await main.ExecuteScriptAsync("document.querySelectorAll('#voiceButtons button').length===1")=="true");
+        await main.ExecuteScriptAsync("document.querySelector('#applyGame').click()");
+        await WaitUntil(async()=>await main.ExecuteScriptAsync("document.querySelector('#lookStatus').textContent.includes('已关联')")=="true");
+        await main.ExecuteScriptAsync("document.querySelector('#gameNav').click();document.querySelector('#play').click()");
+        await WaitUntil(async()=>{await Task.Delay(5);return sent!=null;});
+        main.WebMessageReceived-=capture;
+        if(sent.look==null||sent.look.back!="81d8cf"||sent.look.sounds.Count!=1||sent.look.table==null)throw new Exception("Desktop look payload");
+        var path=Path.Combine(home,"GameProfiles",sent.profile);
+        var data=sent.look;
+        Console.WriteLine("PASS native desktop settings, local JPEG, RGB and SE handoff");
+        var look=new GameLook(data);
+        playing=new PlayWindow(this,path,false,null,null,look){Opacity=0,ShowInTaskbar=false};
+        playing.Show();
+        var game=playing.Controls.OfType<WebView2>().First(x=>x.Dock==DockStyle.Fill);
+        await WaitUntil(async()=>game.CoreWebView2!=null&&await game.ExecuteScriptAsync("location.origin==='https://tenhou.net'&&document.readyState==='complete'")=="true");
+        var web=game.CoreWebView2;
+        if(!await look.Verify(web))throw new Exception("Settings verification");
+        await WaitUntil(async()=>{await Task.Delay(5);return look.TableRequested&&look.ConfigRequested;});
+        Console.WriteLine("PASS official client requested local table and SE");
+        var size=await GameLook.Measure(web);
+        if(size==null||size[0]<=0||size[1]<=0)throw new Exception("No official board size");
+        await WaitUntil(async()=>await web.ExecuteScriptAsync("document.querySelector('div[style*=tutu-assets]').style.backgroundImage.includes('?frame=')")=="true");
+        await main.ExecuteScriptAsync("document.querySelector('#settings').click()");
+        await WaitUntil(async()=>await main.ExecuteScriptAsync("document.querySelector('#tableSize')?.textContent.includes('"+size[0]+" × "+size[1]+"')")=="true");
+        Console.WriteLine("PASS actual table width "+size[0]+" height "+size[1]);
+        await game.ExecuteScriptAsync(@"(async()=>{
+          const img=new Image();img.src=localStorage.backgroundImage;await img.decode();
+          const sounds=await (await fetch(localStorage.se)).json();
+          const el=document.querySelector('div[style*=tutu-assets]');
+          window.testOK=Math.abs(img.naturalWidth/img.naturalHeight-el.clientWidth/el.clientHeight)<.002&&
+            sounds.se[26].url.endsWith('26.wav')&&localStorage.msk==='81d8cf';
+        })()");
+        await WaitUntil(async()=>await game.ExecuteScriptAsync("window.testOK")=="true");
+        var side=playing.Controls.OfType<WebView2>().First(x=>x.Dock==DockStyle.Right);
+        playing.WindowState=FormWindowState.Normal;
+        playing.Size=new System.Drawing.Size(1100,690);
+        side.Visible=false;
+        await WaitUntil(async()=>await main.ExecuteScriptAsync("!document.querySelector('#tableSize').textContent.includes('"+size[0]+" × "+size[1]+"')")=="true");
+        side.Visible=true;
+        await Task.Delay(1600);
+        await WaitUntil(async()=>{
+            var measured=await GameLook.Measure(web);
+            if(measured==null||look.NeedsSize(measured[0],measured[1]))return false;
+            return await main.ExecuteScriptAsync("document.querySelector('#tableSize').textContent.includes('"+measured[0]+" × "+measured[1]+"')")=="true";
+        });
+        Console.WriteLine("PASS resizing with sidebar, desktop preview and game board match");
+        await game.ExecuteScriptAsync("localStorage.msk='aabbcc'");
+        playing.Dispose();
+        var restore=new GameLook(new GameLook.Snapshot{restore=true});
+        playing=new PlayWindow(this,path,false,null,null,restore){Opacity=0,ShowInTaskbar=false};
+        playing.Show();
+        game=playing.Controls.OfType<WebView2>().First(x=>x.Dock==DockStyle.Fill);
+        await WaitUntil(async()=>game.CoreWebView2!=null&&await game.ExecuteScriptAsync("location.origin==='https://tenhou.net'&&document.readyState==='complete'")=="true");
+        if(!await restore.Verify(game.CoreWebView2)||await game.ExecuteScriptAsync("localStorage.msk==='aabbcc'&&!localStorage.backgroundImage&&!localStorage.se")!="true")throw new Exception("Restore preferences");
+        playing.Dispose();ReportSession();
+        Console.WriteLine("PASS Tenhou native resources, exact RGB, restore, manual setting preserved");
+    }
     async Task TestPersonal(){
         var main=browser.CoreWebView2;
         await main.ExecuteScriptAsync("document.querySelector('#libraryNav').click();document.querySelector('#mine').value='兔兔';document.querySelector('#bind').click()");
@@ -123,6 +205,7 @@ sealed partial class Tutu {
                     using(var output=File.Create("game.png"))await web.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,output);
                     Console.WriteLine("PASS isolated official view and return");
                     app.playing.Dispose();app.ReportSession();
+                    await app.TestGameLook();
                     await app.TestPersonal();
                     result=0;
                 }catch(Exception e){Console.WriteLine(e);Console.WriteLine(app.browser.Source);}

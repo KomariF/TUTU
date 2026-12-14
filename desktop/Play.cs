@@ -19,6 +19,7 @@ sealed partial class Tutu {
         public string profile {get;set;}
         public bool temporary {get;set;}
         public bool previous {get;set;}
+        public GameLook.Snapshot look {get;set;}
         public string query {get;set;}
     }
     bool ClosePlay(){
@@ -44,6 +45,10 @@ sealed partial class Tutu {
         if(!json.StartsWith("{"))return false;
         PlayRequest req;
         try{req=new JavaScriptSerializer().Deserialize<PlayRequest>(json);}catch{return false;}
+        if(req.type=="look-frame"){
+            if(playing!=null&&!playing.IsDisposed&&Path.GetFileName(playing.Folder)==req.profile)playing.UpdateTable(req.look);
+            return true;
+        }
         if(req.type=="play-state"){ReportSession();return true;}
         if(req.type=="play-focus"){
             if(playing!=null&&!playing.IsDisposed){
@@ -71,7 +76,12 @@ sealed partial class Tutu {
         }
         if(req.type=="play-clear"){ClearGame(folder);return true;}
         if(offline){PlayInfo("当前为离线模式，进入大厅需要联网。");return true;}
-        playing=new PlayWindow(this,folder,req.temporary,null,req.owner);
+        GameLook look=null;
+        if(!req.temporary&&req.look!=null){
+            try{look=new GameLook(req.look);}
+            catch{PlayInfo("外观配置无效，请到「我的」重新应用或恢复天凤原设置。");return true;}
+        }
+        playing=new PlayWindow(this,folder,req.temporary,null,req.owner,look);
         if(req.previous)playing.Text="兔兔 · 默认档案 · 补收 "+req.owner+" 的牌谱";
         playing.FormClosed+=(s,e)=>{playing=null;ReportSession();};
         playing.Show();
@@ -96,6 +106,44 @@ sealed partial class Tutu {
     sealed class PlayWindow : Form {
         readonly Tutu app;
         readonly string replay;
+        readonly GameLook look;
+        readonly ToolStripLabel lookStatus=new ToolStripLabel();
+        readonly Timer layoutTimer=new Timer{Interval=850};
+        int tableWidth,tableHeight,measureTries;
+        bool measuring;
+        void ScheduleMeasure(){
+            if(Temporary||replay!=null||IsDisposed||game.CoreWebView2==null)return;
+            measureTries=0;layoutTimer.Stop();layoutTimer.Interval=850;layoutTimer.Start();
+        }
+        async void MeasureTable(){
+            if(measuring)return;
+            layoutTimer.Stop();
+            measuring=true;
+            try{
+                var size=await GameLook.Measure(game.CoreWebView2);
+                if(IsDisposed)return;
+                if(size==null||size.Length!=2||size[0]<200||size[1]<150||size[0]>16000||size[1]>16000){
+                    if(++measureTries<5)layoutTimer.Start();
+                    return;
+                }
+                if(tableWidth==size[0]&&tableHeight==size[1])return;
+                tableWidth=size[0]; tableHeight=size[1];
+                app.WatchPost(new {type="table-size",profile=Path.GetFileName(Folder),width=tableWidth,height=tableHeight,
+                    stamp=look!=null&&look.NeedsSize(tableWidth,tableHeight)?look.Stamp:null});
+            }catch{}
+            finally{
+                measuring=false;
+                // Tenhou can change the board layout without resizing the host.
+                if(!IsDisposed&&!finishing&&!layoutTimer.Enabled&&measureTries<5){
+                    layoutTimer.Interval=5000;layoutTimer.Start();
+                }
+            }
+        }
+        public async void UpdateTable(GameLook.Snapshot frame){
+            if(look==null||frame==null||frame.width!=tableWidth||frame.height!=tableHeight)return;
+            try{await look.Resize(game.CoreWebView2,frame);}
+            catch{if(!IsDisposed)lookStatus.Text="桌布尺寸同步失败";}
+        }
         public readonly string Folder;
         public readonly bool Temporary;
         readonly WebView2 game=new WebView2{Dock=DockStyle.Fill};
@@ -223,12 +271,15 @@ sealed partial class Tutu {
             if(ClosingApp&&!app.IsDisposed)app.BeginInvoke(new Action(app.Close));
         }
         protected override void Dispose(bool disposing){
-            if(disposing){scanTimer.Dispose();imports.Dispose();}
+            if(disposing){layoutTimer.Dispose();scanTimer.Dispose();imports.Dispose();}
             base.Dispose(disposing);
         }
-        public PlayWindow(Tutu host,string folder,bool temporary,string url,string name=null){
+        public PlayWindow(Tutu host,string folder,bool temporary,string url,string name=null,GameLook appearance=null){
+            look=temporary||url!=null?null:appearance;
             owner=temporary||url!=null?null:name;
             scanTimer.Tick+=(s,e)=>Scan();
+            layoutTimer.Tick+=(s,e)=>MeasureTable();
+            game.SizeChanged+=(s,e)=>ScheduleMeasure();
             app=host; Folder=folder; Temporary=temporary; replay=url;
             Icon=host.Icon; Text=url!=null?"兔兔 · 天凤回放":temporary?"兔兔 · 临时对局":"兔兔 · 天凤对局";
             Size=new Size(1360,840);MinimumSize=new Size(760,500);StartPosition=FormStartPosition.CenterScreen;
@@ -242,6 +293,7 @@ sealed partial class Tutu {
             retry.Click+=(s,e)=>{if(game.CoreWebView2!=null)game.Reload();else StartGame();};
             bar.Items.Add(back);if(url==null)bar.Items.Add(toggle);
             bar.Items.Add(retry);bar.Items.Add(state);
+            if(look!=null){lookStatus.Text="准备应用外观…";bar.Items.Add(lookStatus);}
             if(url==null){
                 bar.Items.Add(new ToolStripSeparator());
                 bar.Items.Add(archiveState);
@@ -284,11 +336,21 @@ sealed partial class Tutu {
                     e.Handled=true;
                     if(e.IsUserInitiated&&Official(e.Uri)&&replay==null)app.Replay(new Uri(e.Uri).Query.TrimStart('?'));
                 };
-                web.NavigationCompleted+=(s,e)=>{
+                if(look!=null)await look.Install(web);
+                if(IsDisposed)return;
+                web.NavigationCompleted+=async (s,e)=>{
                     if(IsDisposed)return;
                     retry.Enabled=!e.IsSuccess||e.HttpStatusCode>=400;
                     if(!retry.Enabled&&!paused&&!String.IsNullOrEmpty(owner)){lastBatch=null;scanTimer.Start();Scan();}
                     state.Text=retry.Enabled?"连接失败，请重试":replay!=null?"天凤回放":Temporary?"临时使用 · 关闭后结束会话":"天凤官方页面 · 本机保留站点资料";
+                    if(!retry.Enabled){tableWidth=tableHeight=0;ScheduleMeasure();}
+                    if(look!=null&&!retry.Enabled&&web.Source.StartsWith("https://tenhou.net/3/",StringComparison.Ordinal)){
+                        bool ok=false;
+                        try{ok=await look.Verify(web);}catch{}
+                        if(IsDisposed)return;
+                        lookStatus.Text=ok?look.Summary:"未能确认外观设置";
+                        app.WatchPost(new {type="look-status",profile=Path.GetFileName(Folder),stamp=look.Stamp,ok,restore=look.Restore,text=lookStatus.Text});
+                    }
                 };
                 web.Navigate(replay??"https://tenhou.net/3/");
             }catch{if(!IsDisposed){state.Text="天凤页面未能启动";retry.Enabled=true;}}
