@@ -61,7 +61,7 @@ internal static class Removal {
                 if(product==null||(result!=DialogResult.OK&&result!=DialogResult.Yes))return null;
                 string choice=result==DialogResult.Yes?"PURGE":"KEEP";
                 return new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"msiexec.exe"),
-                    "/x "+product+" /passive /norestart TUTUCHOICE="+choice){UseShellExecute=false,WorkingDirectory=Environment.SystemDirectory};
+                    "/x "+product+" /passive /norestart INSTALLFOLDER=\""+AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\')+"\" TUTUCHOICE="+choice){UseShellExecute=false,WorkingDirectory=Environment.SystemDirectory};
             }
         }catch(Exception e){MessageBox.Show(owner,e.Message,"无法启动卸载");return null;}
     }

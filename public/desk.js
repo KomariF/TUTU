@@ -42,7 +42,7 @@
  async function launchGame(id,previous=false){
   const request={type:'play-open',owner,profile:id,temporary:temporary(),previous}
   try{
-   if(!request.temporary)request.look=await skins.gameLook(id)
+   if(!request.temporary)request.look=await skins.launchLook(id)
    if(request.owner===owner&&request.temporary===temporary()&&!active)bridge.postMessage(request)
   }catch{
    const status=el(previous?'recoverNote':'playMessage')
@@ -52,8 +52,8 @@
  let lastImport=''
  let active=false,recentTicket=0,libraryTicket=0,refreshLibrary=null
  const temporary=()=>localStorage.getItem('temporary')==='1'
- const filters={keyword:'',kind:0,limit:30}
- function resetFilters(){Object.assign(filters,{keyword:'',kind:0,limit:30})}
+ const filters={category:0,mode:0,keyword:'',kind:0,limit:30}
+ function resetFilters(){Object.assign(filters,{category:0,mode:0,keyword:'',kind:0,limit:30})}
  function identity(){
   const badge=el('identity')
   badge.textContent=temporary()?'临时使用':owner?'本机档案  ·  '+owner:'设置公开昵称'
@@ -223,7 +223,7 @@
   }else if(tab==='settings'){
    desk.innerHTML='<div class="settingsGrid prefs"><div id="appearance"></div>'+account()+login()+'</div>'
   }else{
-   desk.innerHTML=owner?'<section class="panel"><div class="row"><h2>'+esc(owner)+' 的牌谱库</h2><button id="switchPlayer" class="right">切换昵称</button></div><p>在兔兔内进入天凤后自动检查本机个人牌谱，结算后保留本人视角。公开战绩用于补充开局时间和规则。只有时段的记录尚未匹配到准确分钟。</p>'+recovery()+'<div class="row"><input id="keyword" placeholder="日期、玩家或规则"><select id="bookKind"><option>全部</option><option>已有链接</option><option>等待链接</option><option>收藏</option><option>个人牌谱</option></select></div><p id="bookState" role="status">正在读取…</p><div id="books"></div></section>':account()
+   desk.innerHTML=owner?'<section class="panel"><div class="row"><h2>'+esc(owner)+' 的牌谱库</h2><button id="switchPlayer" class="right">切换昵称</button></div><p>在兔兔内进入天凤后自动检查本机个人牌谱，结算后保留本人视角。公开战绩用于补充开局时间和规则。只有时段的记录尚未匹配到准确分钟。</p>'+recovery()+'<details><summary>个人数据统计</summary><div id="bookStats" class="cards"></div><p>仅统计我的对局，按当前搜索和筛选条件计算。</p></details><details><summary>备份与恢复</summary><p>导出当前昵称的牌谱索引、分享链接、笔记、收藏、书签和段位记录，另含本机收藏玩家。明文文件，请妥善保管。不含登录信息、素材或完整回放。</p><div class="row"><label><input type="checkbox" id="revive"> 恢复已移除的对局</label><button id="backupBooks">导出备份</button><label class="tool">恢复备份<input hidden type="file" id="restoreBooks" accept=".json"></label></div></details><div class="row" style="margin-top:16px"><input aria-label="天凤分享链接" id="shareUrl" placeholder="粘贴天凤牌谱链接" maxlength="2048"><button class="primary" id="addShare">导入牌谱</button></div><p role="status" id="bookNotice"></p><div class="row" id="categories" style="margin:16px 0"><button>我的对局</button><button>他人分享</button><button>我的收藏</button></div><div class="row"><input aria-label="搜索牌谱" id="keyword" placeholder="日期、玩家、规则、笔记或编号"><select aria-label="人数" id="bookMode"><option>全部人数</option><option>四麻</option><option>三麻</option></select><select aria-label="牌谱类型" id="bookKind"><option>全部</option><option>已有链接</option><option>等待链接</option><option>收藏</option><option>个人牌谱</option></select></div><p id="bookState" role="status">正在读取…</p><div id="books"></div></section>':account()
    if(owner){
     if(focus)resetFilters()
     el('switchPlayer').onclick=()=>open('settings').then(()=>el('mine')?.focus())
@@ -276,7 +276,7 @@
  }
  tabs.forEach(k=>el(k).onclick=()=>open(k))
  function replayUrl(r,ts){
-  return 'https://tenhou.net/5/?log='+r.log+(Number.isInteger(r.tw)?'&tw='+r.tw:'')+(Number.isInteger(ts)?'&ts='+ts:'')
+  return 'https://tenhou.net/5/?log='+r.log+(Number.isInteger(r.tw)?'&tw='+r.tw:'')+(Number.isInteger(ts)?'&ts='+ts:'')+(ts===r.ts&&Number.isInteger(r.tj)?'&tj='+r.tj:'')
  }
  function addCopy(summary,row){
   if(!row.log)return
@@ -319,13 +319,72 @@
 
  async function library(token,focus,source){
   const id=owner,state=el('bookState'),list=el('books'),filter=el('bookKind'),keyword=el('keyword')
-  let entries,limit=filters.limit
+  const notice=el('bookNotice'),mode=el('bookMode'),tabs=[...el('categories').children]
+  let entries,limit=filters.limit,category=filters.category
+  mode.selectedIndex=filters.mode
   const request=++libraryTicket
-  filter.selectedIndex=filters.kind;keyword.value=filters.keyword
+  mode.selectedIndex=filters.mode;category=filters.category;filter.selectedIndex=filters.kind;keyword.value=filters.keyword
   try{entries=source||await books('sync')}catch{
    try{entries=await books('list')}catch{state.textContent='牌谱库读取失败，请重新打开。';return}
   }
   if(view!==token||request!==libraryTicket)return
+  tabs.forEach((b,i)=>b.onclick=()=>{
+   if(dirty.size){notice.textContent='请先保存笔记。';return}
+   category=i;filter.selectedIndex=mode.selectedIndex=0;keyword.value='';limit=30;paint()
+  })
+  mode.onchange=()=>{limit=30;paint()}
+  const input=el('shareUrl')
+  input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)el('addShare').click()}
+  el('addShare').onclick=async()=>{
+   if(dirty.size)return notice.textContent='请先保存笔记。'
+   try{
+    const result=await books('import',{url:input.value.trim()},id)
+    const rows=await books('list',{},id)
+    if(token!==view)return
+    input.value='';refreshLibrary(rows);focus=result.k;tabs[1].click()
+    notice.textContent=result.added?'已导入分享链接，回放可用性以天凤为准。':'已存在该视角，保留原有笔记和书签。'
+   }catch{notice.textContent='导入失败，请检查天凤牌谱链接和视角。'}
+  }
+  el('backupBooks').onclick=async()=>{
+   if(dirty.size)return notice.textContent='请先保存笔记。'
+   try{
+    const rows=await books('list',{},id)
+    const file=new Blob([JSON.stringify({format:'tutu-1',id,rows,dan:records(id),favorites:fav})],{type:'application/json'})
+    if(file.size>31*1024*1024)throw Error()
+    const a=document.createElement('a')
+    a.href=URL.createObjectURL(file);a.download='TUTU-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json'
+    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+    notice.textContent='已请求保存 '+rows.length+' 条记录，请确认下载完成。'
+   }catch{notice.textContent='备份失败，请检查数据大小（上限 31 MB）。'}
+  }
+  el('restoreBooks').onchange=async e=>{
+   const file=e.target.files[0];e.target.value=''
+   if(!file)return
+   if(dirty.size)return notice.textContent='请先保存笔记。'
+   try{
+    if(file.size>31*1024*1024)throw Error()
+    const backup=JSON.parse(await file.text())
+    if(backup.format!=='tutu-1'||backup.id!==id||!Array.isArray(backup.rows)||!Array.isArray(backup.dan))throw Error()
+    backup.revive=el('revive').checked
+    const players=backup.favorites??[]
+    if(!Array.isArray(players)||!players.every(x=>typeof x==='string'&&x.length<=60&&x.trim()&&!/^ID[0-9a-z]{8}-/i.test(x)))throw Error()
+    const dan=records(id),before=dan.length
+    for(const r of backup.dan){
+     if(typeof r.date!=='string'||!/^[0-9 时:-]{10,22}$/.test(r.date)||!['三人','四人'].includes(r.mode)||!['手动','牌谱','PT 校准'].includes(r.source)||!Number.isInteger(r.level)||!levels[r.level]||r.pt!=null&&!Number.isFinite(r.pt))throw Error()
+     if(!dan.some(d=>d.date===r.date&&d.mode===r.mode&&d.source===r.source))dan.push(r)
+    }
+    if(token!==view||!confirm('合并 '+backup.rows.length+' 条记录到 '+id+'？保留已有笔记、收藏和书签，合并收藏玩家。'+(backup.revive?'同时恢复已移除的个人对局。':'跳过已移除的个人对局。')))return
+    const count=await books('restore',{backup},id)
+    if(players.length){
+     const merged=[...new Set([...fav,...players])]
+     localStorage.setItem('fav',JSON.stringify(merged));fav=merged
+    }
+    if(dan.length>before)localStorage.setItem(historyKey(id),JSON.stringify(dan.sort((a,b)=>b.date.localeCompare(a.date))))
+    const rows=await books('list',{},id)
+    if(token===view)refreshLibrary(rows)
+    notice.textContent='恢复或补全 '+count+' 条牌谱，新增 '+(dan.length-before)+' 条段位记录。'
+   }catch{notice.textContent='恢复未完成，请核对昵称、备份格式和本机空间。'}
+  }
   // Keep expanded editors mounted during an automatic archive or late public match.
   const editors=new Map()
   refreshLibrary=rows=>{
@@ -340,16 +399,23 @@
   }
   function paint(background=false){
    if(!background&&!window.canLeaveDesk()){
-    filter.selectedIndex=filters.kind;keyword.value=filters.keyword;limit=filters.limit;return
+    mode.selectedIndex=filters.mode;category=filters.category;filter.selectedIndex=filters.kind;keyword.value=filters.keyword;limit=filters.limit;return
    }
    if(!background){
     for(const node of dirty)changed(node,false)
     editors.clear()
    }
    filters.kind=filter.selectedIndex;filters.keyword=keyword.value;filters.limit=limit
-   const term=keyword.value.trim()
-   const matches=entries.filter(r=>(!term||[r.time,r.rule,compactRule(r.rule),...r.players.map(p=>p[0])].some(v=>v.includes(term)))&&[true,r.log,!r.log,r.star,r.tw!=null][filter.selectedIndex])
-   state.textContent=matches.length+' 场 · '+matches.filter(r=>r.log).length+' 条链接 · '+matches.filter(r=>r.tw!=null).length+' 条个人牌谱'
+   filters.category=category;filters.mode=mode.selectedIndex
+   tabs.forEach((b,i)=>{b.classList.toggle('primary',i===category);b.setAttribute('aria-pressed',String(i===category))})
+   const term=keyword.value.trim().toLowerCase().split(/\s+/)
+   const matches=entries.filter(r=>[!r.shared,r.shared,r.star][category]&&(!filters.mode||r.rule.startsWith(filters.mode===1?'四':'三'))&&term.every(t=>[r.time,r.rule,compactRule(r.rule),r.note,r.log,...r.players.map(p=>p[0])].some(v=>v?.toLowerCase().includes(t)))&&[true,r.log,!r.log,r.star,!r.shared&&r.tw!=null][filter.selectedIndex])
+   el('bookStats').innerHTML=[4,3].map(n=>{
+    const a=matches.filter(r=>!r.shared&&r.players.length===n)
+    const mean=f=>a.reduce((s,r)=>s+f(r),0)/a.length
+    return '<div class="stable"><b>'+n+' 人 · '+a.length+' 场</b>'+(a.length?'<p>平均顺位 '+mean(r=>r.rank).toFixed(2)+'　平均得分 '+score(mean(r=>r.score))+'</p><p>一位率 '+(100*mean(r=>+(r.rank===1))).toFixed(1)+'%　末位率 '+(100*mean(r=>+(r.rank===n))).toFixed(1)+'%</p>':'')+'</div>'
+   }).join('')
+   state.textContent=matches.length+' 场 · '+matches.filter(r=>r.log).length+' 条链接 · '+matches.filter(r=>!r.shared&&r.tw!=null).length+' 条个人牌谱'
    for(const child of [...list.children])if(!background||!child.querySelector('textarea'))child.remove()
    if(focus)limit=Math.max(limit,matches.findIndex(r=>r.k===focus||r.pub===focus)+1)
    const visible=matches.slice(0,limit)
@@ -365,7 +431,7 @@
     const existing=editors.get(r.k)
     const node=existing?.node||document.createElement('details')
     node.className='book'
-    const heading='<span class="bookMeta"><span>'+esc(r.time)+'</span><b>'+esc(compactRule(r.rule))+'</b><span>'+r.rank+' 位　'+score(r.score)+'</span><span class="pill">'+(r.tw!=null?'本人视角':r.log?'公开回放':'等待链接')+'</span><span class="mark">'+(r.star?'★':'')+'</span></span>'
+    const heading='<span class="bookMeta"><span>'+esc(r.time)+'</span><b>'+esc(compactRule(r.rule))+'</b><span>'+(r.shared?'视角 '+((r.tw??0)+1):r.rank+' 位　'+score(r.score))+'</span><span class="pill">'+(r.shared?'他人分享':r.tw!=null?'本人视角':r.log?'公开回放':'等待链接')+'</span><span class="mark">'+(r.star?'★':'')+'</span></span>'
     if(existing){
      node.firstChild.innerHTML=heading;addCopy(node.firstChild,r)
      if(node!==cursor&&list.moveBefore)list.moveBefore(node,cursor)
@@ -395,12 +461,12 @@
      inner.querySelector('.primary').onclick=async()=>{
       if(!round.reportValidity())return
       const values={key:r.k,ts:round.value?+round.value-1:null,note:note.value,star:star.checked}
-      try{await books('edit',values,id);Object.assign(r,values);mark();node.querySelector('.mark').textContent=r.star?'★':'';status.textContent=dirty.has(node)?'有新更改尚未保存。':'已保存到本机。'}
+      try{await books('edit',values,id);if(r.ts!==values.ts)r.tj=null;Object.assign(r,values);mark();paint(true);node.querySelector('.mark').textContent=r.star?'★':'';status.textContent=dirty.has(node)?'有新更改尚未保存。':'已保存到本机。'}
       catch{status.textContent='保存失败，请重试。'}
      }
      inner.querySelector('.right').onclick=async()=>{
       if(dirty.size>Number(dirty.has(node))){status.textContent='请先保存其他牌谱的更改。';return}
-      if(!confirm('从此档案移除这条记录及其笔记、书签，停止自动收录本局？战绩不会被删除。'))return
+      if(!confirm(r.shared?'移除此分享链接及笔记？':'从此档案移除这条记录及其笔记、书签，停止自动收录本局？战绩不会被删除。'))return
       try{await books('remove',{key:r.k},id);if(view===token){changed(node,false);entries=entries.filter(v=>v!==r);paint()}}catch{status.textContent='移除失败，请重试。'}
      }
     }

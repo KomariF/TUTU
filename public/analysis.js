@@ -143,7 +143,8 @@ function stability(a,compact=false){
  const counts=Array.from({length:four?4:3},(_,i)=>a.filter(r=>r.rank===i+1).length)
  const x=(four?[20,40,50,60]:[30,50,70,90])[t],y=four?[10,10,20,30][t]:0
  const last=counts.at(-1)
- const v=last&&t>=0?(((counts[0]*x+counts[1]*y)/last-20)/10).toFixed(2)+' 段':'—'
+ const estimate=last&&t>=0?((counts[0]*x+counts[1]*y)/last-20)/10:null
+ const v=estimate===null?'—':estimate>10?'天凤位':estimate.toFixed(2)+' 段'
  if(compact)return v
  const perMonth=Object.entries(Object.groupBy(a,r=>r.time.slice(0,7))).sort((a,b)=>b[0].localeCompare(a[0]))
  const breakdown=perMonth.length>1?'<details><summary>每月估值</summary>'+perMonth.map(([m,items])=>'<div class="item">'+m+'　'+items.length+' 场<b>'+stability(items,true)+'</b></div>').join('')+'</details>':''
@@ -156,7 +157,7 @@ function danPage(){
  const a=data.rows.filter(r=>r.rule.startsWith(el('scope').value)&&r.time.startsWith(el('period').value))
  const groups=Object.groupBy(a,r=>r.rule.slice(0,3))
  const list=records(data.id)
- el('report').innerHTML='<p>按人数、桌级和局制分别估算。下方数字按一位至末位排列。</p><div class="cards">'+(Object.values(groups).map(group=>stability(group)).join('')||'当前条件下没有对局')+'</div><details><summary>如何计算安定段位？</summary>（（一位次数 × A + 二位次数 × B）÷ 末位次数 − 20）÷ 10。按一般、上级、特上、凤凰顺序，四麻 A 为 20、40、50、60，B 为 10、10、20、30。三麻 A 为 30、50、70、90，B 均为 0。估值可能超出实际段位范围。<a href="https://tenhou.net/man/" target="_blank" rel="noopener">官方说明 ↗</a></details><h3>实际段位变化</h3><p>公开成绩不含段位。可在牌谱检视导入本人的文件，或手动记录。以下显示本机保存的全部日期。</p><div class="entry"><input id="when" aria-label="记录日期" type="date"><select id="kind" aria-label="段位人数"><option>四人</option><option>三人</option></select><select id="level" aria-label="段位">'+levels.map((x,i)=>'<option value="'+i+'">'+x+'</option>').join('')+'</select><button id="add">保存段位</button></div><div id="timeline"></div>'
+ el('report').innerHTML='<p>按人数、桌级和局制分别估算。下方数字按一位至末位排列。</p><div class="cards">'+(Object.values(groups).map(group=>stability(group)).join('')||'当前条件下没有对局')+'</div><details><summary>如何计算安定段位？</summary>（（一位次数 × A + 二位次数 × B）÷ 末位次数 − 20）÷ 10。按一般、上级、特上、凤凰顺序，四麻 A 为 20、40、50、60，B 为 10、10、20、30。三麻 A 为 30、50、70、90，B 均为 0。超过十段显示为天凤位，仅代表估值。<a href="https://tenhou.net/man/" target="_blank" rel="noopener">官方说明 ↗</a></details><h3>实际段位变化</h3><p>公开成绩不含段位。可在牌谱检视导入本人的文件，或手动记录。以下显示本机保存的全部日期。</p><div class="entry"><input id="when" aria-label="记录日期" type="date"><select id="kind" aria-label="段位人数"><option>四人</option><option>三人</option></select><select id="level" aria-label="段位">'+levels.map((x,i)=>'<option value="'+i+'">'+x+'</option>').join('')+'</select><button id="add">保存段位</button></div><div id="timeline"></div>'
  el('when').value=new Date(Date.now()+32400000).toISOString().slice(0,10)
  el('add').onclick=()=>{
  if(!el('when').value)return el('when').focus()

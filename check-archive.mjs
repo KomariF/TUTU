@@ -87,3 +87,24 @@ remove()
 assert.deepEqual({...otherRow()},{tw:3,note:'独立笔记',removed:0})
 console.log('PASS tied scores, same log in two profiles, separate notes and removal')
 db.close()
+
+import {restoreBooks,importLink,shares} from './archive.mjs'
+{
+ const copy=new DatabaseSync(':memory:')
+ initLibrary(copy)
+ const mine={...sheet,log,k:'personal:'+log,pub:publicKey(sheet),tw:1,ts:4,note:'复盘',star:1}
+ assert.throws(()=>restoreBooks(copy,owner,[mine,{...mine,rank:99}]))
+ assert.equal(restoreBooks(copy,owner,[mine]),1)
+ assert.equal(restoreBooks(copy,owner,[{...mine,note:'覆盖'}]),0)
+ assert.equal(copy.prepare('SELECT note FROM games').get().note,'复盘')
+ removeGame(copy,owner,mine.k)
+ assert.equal(restoreBooks(copy,owner,[mine]),0)
+ assert.equal(restoreBooks(copy,owner,[mine],true),1)
+ const url='https://tenhou.net/5/?log='+log
+ for(const arg of ['&tw=1','&tw=2','&tw=1'])importLink(copy,owner,url+arg)
+ assert.equal(shares(copy,owner).length,2)
+ assert.equal(shares(copy,'另一个').length,0)
+ assert.throws(()=>importLink(copy,owner,url+'&tw=4'))
+ copy.close()
+ console.log('PASS rollback, merge, explicit recover, separate perspectives and profiles')
+}

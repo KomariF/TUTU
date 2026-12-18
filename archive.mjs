@@ -55,6 +55,7 @@ function transaction(db,fn){
 
 export function initLibrary(db){
  db.exec("CREATE TABLE IF NOT EXISTS games(owner TEXT NOT NULL,k TEXT NOT NULL,summary TEXT NOT NULL,log TEXT,note TEXT DEFAULT '',star INTEGER DEFAULT 0,ts INTEGER,removed INTEGER DEFAULT 0,PRIMARY KEY(owner,k), UNIQUE(owner,log))")
+ db.exec("CREATE TABLE IF NOT EXISTS shared(owner TEXT,k TEXT,log TEXT,tw INTEGER,ts INTEGER,tj INTEGER,note TEXT,star INTEGER,PRIMARY KEY(owner,k))")
  const columns=db.prepare('PRAGMA table_info(games)').all().map(c=>c.name)
  if(!columns.includes('tw'))db.exec('ALTER TABLE games ADD COLUMN tw INTEGER')
  if(!columns.includes('pub'))db.exec('ALTER TABLE games ADD COLUMN pub TEXT')
@@ -127,5 +128,63 @@ export function addPublic(db,id,rows){
    }
    put.run(id,k,JSON.stringify(r),/^[0-9A-Za-z-]{10,80}$/.test(log||'')?log:null,k)
   }
+ })
+}
+
+function sharedRow({log,tw,ts,tj,note='',star=0}){
+ if(typeof log!=='string'||!/^20\d{8}gm-[0-9a-f]{4}-\d{4,6}-[a-z0-9]{8,24}$/i.test(log))throw Error()
+ const date=log.slice(0,4)+'-'+log.slice(4,6)+'-'+log.slice(6,8)+'T'+log.slice(8,10)
+ if(new Date(date+':00Z').toISOString().slice(0,13)!==date)throw Error()
+ const flags=parseInt(log.split('-')[1],16),three=!!(flags&16)
+ for(const [v,max] of [[tw,three?2:3],[ts,99],[tj,999]])if(v!=null&&(!Number.isInteger(v)||v<0||v>max))throw Error()
+ if(typeof note!=='string'||note.length>5000||![0,1].includes(star))throw Error()
+ return {shared:true,k:'share:'+log+':'+(tw??0),time:date.replace('T',' ')+' 时段',rule:(three?'三麻':'四麻')+(flags&8?'半庄':'东风'),players:[],log,tw:tw??null,ts:ts??null,tj:tj??null,note,star}
+}
+export function importLink(db,id,url){
+ const u=new URL(url)
+ if(url.length>2048||!/^https?:$/.test(u.protocol)||u.host!=='tenhou.net'||u.username||u.password||!/^\/(?:[0356]\/?)?$/.test(u.pathname))throw Error()
+ const v={}
+ for(const key of ['log','tw','ts','tj']){
+  const values=u.searchParams.getAll(key)
+  if(!values.length)continue
+  if(values.length!==1||key!=='log'&&!/^\d{1,3}$/.test(values[0]))throw Error()
+  v[key]=key==='log'?values[0]:Number(values[0])
+ }
+ return putShare(db,id,v)
+}
+function putShare(db,id,v){
+ const {k,log,tw,ts,tj,note,star}=sharedRow(v)
+ const added=db.prepare('INSERT OR IGNORE INTO shared(owner,k,log,tw,ts,tj,note,star) VALUES(?,?,?,?,?,?,?,?)').run(id,k,log,tw,ts,tj,note,star).changes
+ return {added,k}
+}
+export function shares(db,id){
+ return db.prepare('SELECT * FROM shared WHERE owner=?').all(id).map(sharedRow)
+}
+export function restoreBooks(db,id,rows,revive=false){
+ if(!Array.isArray(rows))throw Error()
+ return transaction(db,()=>{
+  let added=0
+  const insert=db.prepare('INSERT OR IGNORE INTO games(owner,k,summary,log,note,star,ts,tw,pub) VALUES(?,?,?,?,?,?,?,?,?)')
+  for(const r of rows){
+   if(r.shared){added+=putShare(db,id,r).added;continue}
+   const {k,time,rule,players,rank,score,log,note,star,ts,tw,pub}=r
+   if(typeof time!=='string'||!/^20\d\d-\d\d-\d\d \d\d(:\d\d| 时段)$/.test(time)||typeof rule!=='string'||rule.length>100||/[<>]/.test(rule)||
+    !Array.isArray(players)||![3,4].includes(players.length)||!players.every(p=>Array.isArray(p)&&p.length===2&&(validName(p[0])||p[0]==='NoName')&&Number.isFinite(p[1]))||
+    !players.some(p=>p[0]===id)||!Number.isInteger(rank)||rank<1||rank>players.length||!Number.isFinite(score)||
+    typeof note!=='string'||note.length>5000||![0,1].includes(star)||ts!==null&&(!Number.isInteger(ts)||ts<0||ts>99)||
+    tw!==null&&(!Number.isInteger(tw)||tw<0||tw>=players.length||!log)||log!==null&&(typeof log!=='string'||!/^[0-9A-Za-z-]{10,80}$/.test(log))||
+    pub!==null&&pub!==publicKey(r)||typeof k!=='string'||!(k===pub||log&&k==='personal:'+log))throw Error()
+   const summary=JSON.stringify({time,rule,players,rank,score})
+   const hit=db.prepare('SELECT * FROM games WHERE owner=? AND (k=? OR log=? OR pub=?)').get(id,k,log,pub)
+   if(!hit)added+=insert.run(id,k,summary,log,note,star,ts,tw,pub).changes
+   else if(hit.removed&&revive){
+    db.prepare('UPDATE games SET removed=0,summary=?,log=coalesce(?,log),tw=?,note=?,star=?,ts=?,pub=coalesce(?,pub) WHERE owner=? AND k=?').run(summary,log,tw,note,star,ts,pub,id,hit.k)
+    added++
+   }else if(!hit.removed&&!hit.note&&!hit.star&&hit.ts==null&&(note||star||ts!=null||tw!=null&&hit.tw==null)){
+    db.prepare('UPDATE games SET note=?,star=?,ts=?,log=coalesce(log,?),tw=coalesce(tw,?) WHERE owner=? AND k=?').run(note,star,ts,log,tw,id,hit.k)
+    added++
+   }
+  }
+  return added
  })
 }

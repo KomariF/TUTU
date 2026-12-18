@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
- <Product Id="*" Name="兔兔 · 天凤对局与复盘" Language="2052" Codepage="936" Version="1.5.2" Manufacturer="兔兔" UpgradeCode="90C4993F-FC69-462C-8DE8-79323AD51126">
-  <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited" Platform="x64" SummaryCodepage="936" Description="兔兔 · 天凤对局与复盘 1.5.2"/>
+ <Product Id="*" Name="兔兔 · 天凤对局与复盘" Language="2052" Codepage="936" Version="1.5.3" Manufacturer="兔兔" UpgradeCode="90C4993F-FC69-462C-8DE8-79323AD51126">
+  <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited" Platform="x64" SummaryCodepage="936" Description="兔兔 · 天凤对局与复盘 1.5.3"/>
   <MajorUpgrade DowngradeErrorMessage="已经安装了更高版本的兔兔。" />
   <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
   <Icon Id="TutuIcon.exe" SourceFile="build/Tutu.ico"/>
@@ -14,6 +14,12 @@
    <Custom Action="TutuAfterRemoval" After="InstallFinalize">Installed AND REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE AND (TUTUCHOICE="KEEP" OR TUTUCHOICE="PURGE")</Custom>
   </InstallExecuteSequence>
   <Property Id="INSTALLFOLDER" Secure="yes"/>
+  <!-- Both components use HKCU key paths. MSI cannot infer a custom file location
+       from them on /x, repair or removal by a later major upgrade. -->
+  <Property Id="TUTUSAVEDDIR" Secure="yes">
+   <RegistrySearch Id="ReadTutuFolder" Root="HKCU" Key="Software\TuTuTenhou" Name="InstallDir" Type="raw" Win64="yes"/>
+  </Property>
+  <SetProperty Id="INSTALLFOLDER" Value="[TUTUSAVEDDIR]" Before="CostFinalize" Sequence="both">Installed AND TUTUSAVEDDIR AND NOT INSTALLFOLDER</SetProperty>
   <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
   <Condition Message="请使用 64 位 Windows 系统。">Installed OR VersionNT64</Condition>
   <Directory Id="TARGETDIR" Name="SourceDir">

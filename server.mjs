@@ -1,4 +1,4 @@
-import {initLibrary,addPersonal,addPublic,validName,removeGame} from './archive.mjs'
+import {shares,importLink,restoreBooks,initLibrary,addPersonal,addPublic,validName,removeGame} from './archive.mjs'
 import {rankingSource} from './rankings.mjs'
 import {watchSource} from './watch.mjs'
 import {DatabaseSync} from 'node:sqlite'
@@ -67,10 +67,15 @@ if(isMainThread){
   try{
    let raw=''
    req.setEncoding('utf8')
-   for await(const part of req){raw+=part;if(raw.length>32000)throw Error()}
-   const {id,action,key,note,star,ts}=JSON.parse(raw)
+   for await(const part of req){raw+=part;if(raw.length>32*1024*1024)throw Error()}
+   const {id,action,key,note,star,ts,url,backup}=JSON.parse(raw)
    if(!validName(id))throw Error()
    database()
+   if(action==='import')return res.end(JSON.stringify({ok:true,rows:importLink(library,id,url)}))
+   if(action==='restore'){
+    if(backup.id!==id||backup.format!=='tutu-1')throw Error()
+    return res.end(JSON.stringify({ok:true,rows:restoreBooks(library,id,backup.rows,backup.revive===true)}))
+   }
    if(action==='sync'){
     const info=await new Promise(resolve=>{
      const n=++ticket
@@ -89,12 +94,15 @@ if(isMainThread){
     return res.end(JSON.stringify({ok:true,rows:hit||null}))
    }else if(action==='remove'){
     // Keep a tombstone so the next scan cannot undo an explicit removal.
-    removeGame(library,id,key)
+    if(key.startsWith('share:'))library.prepare('DELETE FROM shared WHERE owner=? AND k=?').run(id,key)
+    else removeGame(library,id,key)
    }else if(action==='edit'){
     if(typeof note!=='string'||note.length>5000||typeof star!=='boolean'||(ts!==null&&(!Number.isInteger(ts)||ts<0||ts>99)))throw Error()
-    if(!library.prepare('UPDATE games SET note=?,star=?,ts=? WHERE owner=? AND k=? AND removed=0').run(note,+star,ts,id,key).changes)throw Error()
+    if(key.startsWith('share:')){
+     if(!library.prepare('UPDATE shared SET note=?,star=?,tj=CASE WHEN ts IS ? THEN tj ELSE NULL END,ts=? WHERE owner=? AND k=?').run(note,+star,ts,ts,id,key).changes)throw Error()
+    }else if(!library.prepare('UPDATE games SET note=?,star=?,ts=? WHERE owner=? AND k=? AND removed=0').run(note,+star,ts,id,key).changes)throw Error()
    }else if(action!=='list')throw Error()
-   const rows=['list','sync'].includes(action)?library.prepare('SELECT k,summary,log,note,star,ts,tw,pub FROM games WHERE owner=? AND removed=0 ORDER BY json_extract(summary,\'$.time\') DESC,rowid DESC').all(id).map(({summary,...r})=>({...JSON.parse(summary),...r})):undefined
+   const rows=['list','sync'].includes(action)?library.prepare('SELECT k,summary,log,note,star,ts,tw,pub FROM games WHERE owner=? AND removed=0 ORDER BY json_extract(summary,\'$.time\') DESC,rowid DESC').all(id).map(({summary,...r})=>({...JSON.parse(summary),...r})).concat(shares(library,id)).sort((a,b)=>b.time.localeCompare(a.time)):undefined
    res.end(JSON.stringify({ok:true,rows}))
   }catch{res.writeHead(400);res.end('{}')}
  }

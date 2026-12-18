@@ -229,6 +229,8 @@ sealed partial class Tutu {
                             rejected=result.rejected;
                             if(result.added>0){
                                 status="已归档 "+result.added+" 场";
+                                if(lastBatch!=null&&look!=null&&tableWidth>0&&tableHeight>0)
+                                    app.WatchPost(new {type="table-size",profile=Path.GetFileName(Folder),width=tableWidth,height=tableHeight,stamp=look.Stamp,rotate=true});
                                 app.WatchPost(new {type="play-archived",owner,added=result.added});
                             }else if(result.matched>0)status="个人牌谱已同步";
                             else status="未发现可新增的牌谱";

@@ -15,6 +15,7 @@ internal sealed class GameLook {
         public bool restore {get;set;}
         public string back {get;set;}
         public string table {get;set;}
+        public bool rotate {get;set;}
         public int width {get;set;}
         public int height {get;set;}
         public Dictionary<string,string> sounds {get;set;}
@@ -45,16 +46,16 @@ internal sealed class GameLook {
         return new JavaScriptSerializer().Deserialize<int[]>(size);
     }
     internal async Task Resize(CoreWebView2 web,Snapshot asset){
-        if(!NeedsSize(asset.width,asset.height)||Stamp!=asset.stamp)return;
+        if(table==null||(!asset.rotate&&!NeedsSize(asset.width,asset.height))||Stamp!=asset.stamp)return;
         table=Decode(asset.table);
         frameWidth=asset.width;frameHeight=asset.height;
-        revision="?frame="+frameWidth+"x"+frameHeight;
+        revision="?frame="+frameWidth+"x"+frameHeight+(asset.rotate?"-"+Guid.NewGuid().ToString("N"):"");
         // Replace only our image layer. Preserve Tenhou's frame, overlays and controls.
         await web.ExecuteScriptAsync(@"(url=>{
           const layer=document.querySelector('div[style*=tutu-assets]');
           if(!layer||location.origin!=='https://tenhou.net'||localStorage.backgroundImage!==url)return;
           const value=layer.style.backgroundImage;
-          if(value.includes(url))layer.style.backgroundImage=value.replace(/table\.jpg(?:\?frame=\d+x\d+)?/,'table.jpg"+revision+@"');
+          if(value.includes(url))layer.style.backgroundImage=value.replace(/table\.jpg(?:\?frame=\d+x\d+(?:-[a-f0-9]+)?)?/,'table.jpg"+revision+@"');
         })('"+root+"table.jpg')");
     }
     readonly string prefs;

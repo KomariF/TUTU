@@ -317,3 +317,36 @@ header button{font-size:17px}
  .launch label{font-size:13px}
  #recents{padding:0 9px}
 }
+
+#shareUrl,#keyword{flex:1 1 220px;min-width:0}
+#bookStats{margin-top:12px}
+#bookStats .stable{border:1px solid var(--line);padding:12px;border-radius:12px}
+#bookStats p{margin:6px 0}
+#bookNotice:empty{display:none}
+
+.prefs #appearance #mediaStudio{grid-area:1 / 1 / 2 / -1}
+.prefs{grid-template-rows:auto}
+#mediaTabs{border-bottom:1px solid var(--edge);margin:12px 0 18px}
+#mediaTabs button{border:0;border-radius:0;background:none;padding:10px 18px;border-bottom:3px solid transparent}
+#mediaTabs [aria-pressed=true]{color:var(--accent);font-weight:bold;border-bottom-color:currentColor}
+#clothPane{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+#mediaStudio [hidden]{display:none!important}
+.studioBox{min-width:0;padding:16px;border:1px solid var(--edge);border-radius:14px}
+.studioBox h3{margin:0}
+#clothMode,#selection{margin:16px 0}
+#clothGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;max-height:440px;overflow:auto}
+.clothCard{position:relative;min-width:0}
+#clothGrid button{display:block;width:100%;padding:0;background:none;border:0}
+.clothCard img{display:block;width:100%;aspect-ratio:1.08;object-fit:cover;border-radius:10px;border:3px solid transparent}
+.clothCard [aria-pressed=true] img{border-color:var(--accent)}
+.clothCard span,#assets{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;font-size:13px}
+#clothGrid input{position:absolute;top:6px;right:6px;width:19px;height:19px;margin:0;cursor:pointer;accent-color:var(--accent);box-shadow:0 0 0 2px ivory;border-radius:3px}
+#clothZoom,#clothName{flex:1;min-width:68px;accent-color:var(--accent)}
+#clothZoom{padding:0}
+#clothPreview{min-height:0}
+#assets{flex:1;min-width:0}
+#mediaStudio #profileName,#mediaStudio small{color:var(--sub)}
+.studioFoot{border-top:1px solid var(--edge);padding-top:16px;margin-top:20px}
+#backSample{display:flex;justify-content:center;gap:3px;padding:22px;background:var(--shade);border-radius:10px}
+#backSample i{width:24px;height:35px;border:2px solid ivory;border-radius:4px;background:var(--back-color);box-shadow:0 2px 0 #aaa}
+@media(max-width:850px){#clothPane{grid-template-columns:1fr}#clothGrid{max-height:265px}.studioBox{padding:10px}#mediaTabs button{padding:8px}#clothPreview i{width:18px;height:26px}}
