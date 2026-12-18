@@ -6,7 +6,7 @@ using System.Windows.Forms;
 // MSI invokes this only after an explicit, committed per-user uninstall.
 // No directory, filename or wildcard is accepted from the command line.
 internal static class Cleanup {
-    static readonly string[] folders={"Profile","GameProfiles","WatchProfile","ReplayProfile","RankProfile","cache","Updates"};
+    static readonly string[] folders={"Profile","GameProfiles","WatchProfile","ReplayProfile","RankProfile","MiaiProfile","cache","Updates"};
     static readonly string[] suffixes={"","-wal","-shm","-journal"};
 
     static FileAttributes Attributes(string path){

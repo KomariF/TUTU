@@ -33,6 +33,16 @@ foreach($choice in 'KEEP','PURGE'){
  $target=Join-Path $base "自选 目录 $choice\TuTuTenhou"
  Invoke-FixtureMsi "/i ""$msi"" INSTALLFOLDER=""$target""" "install-$choice"
  $installed=Get-ItemProperty -LiteralPath $key
+ if($choice -eq 'KEEP'){
+  $next="$base\Refresh.msi"
+  & "$wix/light.exe" -nologo -ext WixUIExtension -cultures:zh-cn -sval -spdb -out $next "$base\QA.wixobj"
+  if($LASTEXITCODE){throw 'refresh link failed'}
+  $before=$installed.ProductCode
+  Invoke-FixtureMsi "/i ""$next"" INSTALLFOLDER=""$target""" "refresh"
+  $installed=Get-ItemProperty -LiteralPath $key
+  if($before -eq $installed.ProductCode -or !(Test-Path -LiteralPath $record)){throw 'Refresh failed'}
+  Write-Output 'PASS same version refresh'
+ }
  if($installed.InstallDir.TrimEnd('\') -ne $target -or $installed.ProductCode -notmatch '^\{[0-9A-F-]{36}\}$'){throw 'Unexpected installation'}
  $files=@(Get-ChildItem -File -Recurse -LiteralPath $target)
  foreach($binary in 'Tutu.exe','Uninstall.exe'){

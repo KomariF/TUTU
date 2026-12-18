@@ -350,3 +350,13 @@ header button{font-size:17px}
 #backSample{display:flex;justify-content:center;gap:3px;padding:22px;background:var(--shade);border-radius:10px}
 #backSample i{width:24px;height:35px;border:2px solid ivory;border-radius:4px;background:var(--back-color);box-shadow:0 2px 0 #aaa}
 @media(max-width:850px){#clothPane{grid-template-columns:1fr}#clothGrid{max-height:265px}.studioBox{padding:10px}#mediaTabs button{padding:8px}#clothPreview i{width:18px;height:26px}}
+
+.training{max-width:980px;margin:auto}
+.roomLayout{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:24px 0}
+.seating{background:var(--shade);border:1px solid var(--edge);border-radius:16px;padding:24px}
+#seatPlan{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}
+#seatPlan span{padding:14px;background:var(--card);border-radius:9px;border:1px solid var(--edge)}
+#seatPlan .bot{background:var(--cta);color:var(--ctaText)}
+#roomNo{width:138px}
+#roomStatus{color:var(--accent)}
+@media(max-width:800px){.roomLayout{grid-template-columns:1fr}}

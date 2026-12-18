@@ -32,7 +32,7 @@
   return
  }
  let owner=localStorage.getItem('mine')||'',view=0
- const tabs=['gameNav','libraryNav','settings']
+ const tabs=['aiNav','gameNav','libraryNav','settings']
  function profile(){
   const key='play.profile.'+owner
   if(!localStorage.getItem(key))localStorage.setItem(key,crypto.randomUUID())
@@ -53,6 +53,59 @@
  let active=false,recentTicket=0,libraryTicket=0,refreshLibrary=null
  const temporary=()=>localStorage.getItem('temporary')==='1'
  const filters={category:0,mode:0,keyword:'',kind:0,limit:30}
+ const room={number:'',players:4,count:2,east:true}
+ function training(){
+  desk.innerHTML=`<section class="panel training">
+   <div class="row"><h2>天凤个室</h2><span class="pill">Miai Mahjong · nanomena</span></div>
+   <p>约好友到同一间天凤个室，由一人派遣 AI 补足空位。对局在天凤进行。</p>
+   <div class="roomLayout"><div>
+    <label>个室号　<input id="roomNo" inputmode="numeric" maxlength="5" placeholder="1000 – 7999"></label>
+    <button id="rollRoom">随机号码</button>
+    <p>号码不独占，进入后请核对在场玩家。</p>
+    <div class="row"><label>人数　<select id="roomPlayers"><option value="4">四麻</option><option value="3">三麻</option></select></label>
+    <label>局制　<select id="roomLength"><option>东风</option><option>半庄</option></select></label></div>
+    <h3>派遣 AI 数量</h3><div class="row" id="botCounts"></div>
+   </div><div class="seating"><b id="ruleName"></b><h2 id="seatSummary"></h2><div id="seatPlan"></div><p>席位示意 · 实际入座以天凤为准</p></div></div>
+   <div class="row"><button id="inviteRoom">复制邀请</button><button id="lobbyCmd">复制进房指令</button><button id="goLobby">打开天凤</button><button class="primary right" id="dispatch">前往 Miai 派遣</button></div>
+   <p id="roomStatus" role="status"></p>
+   <p>在天凤大厅聊天框发送进房指令，再选择上方所示规则预约。好友无需重复派遣。房主请在 Miai 页面核对人数、模型和速度，完成验证后点击「派遣」。</p>
+   <p>赛后可在「牌谱库」展开有链接的记录，点击「Miai 复盘」。使用在线服务需要联网。</p></section>`
+  const field=el('roomNo'),players=el('roomPlayers'),length=el('roomLength'),status=el('roomStatus')
+  field.value=room.number;players.value=room.players;length.selectedIndex=room.east?0:1
+  function paint(){
+   const humans=room.players-room.count
+   el('botCounts').replaceChildren()
+   for(let n=0;n<room.players;n++){
+    const b=document.createElement('button')
+    b.textContent=n?n+' 个':'纯真人';b.classList.toggle('primary',n===room.count)
+    b.setAttribute('aria-pressed',String(n===room.count))
+    b.onclick=()=>{room.count=n;paint()};el('botCounts').append(b)
+   }
+   el('seatSummary').textContent=humans+' 位真人 · '+room.count+' 个 AI'
+   el('seatPlan').innerHTML='<span>自己</span>'+'<span>好友</span>'.repeat(humans-1)+'<span class="bot">Miai</span>'.repeat(room.count)
+   el('ruleName').textContent=(room.players===4?'四':'三')+'般'+(room.east?'東':'南')+'喰赤'
+   el('dispatch').hidden=!room.count
+   status.textContent=room.number&&!valid()?'请输入 1000–7999 的天凤个室号。':''
+  }
+  const valid=()=>/^[1-7][0-9]{3}$/.test(room.number)
+  players.onchange=()=>{room.players=+players.value;room.count=Math.min(room.count,room.players-1);paint()}
+  length.onchange=()=>{room.east=!length.selectedIndex;paint()}
+  field.oninput=()=>{room.number=field.value.trim().replace(/^L/i,'');paint()}
+  el('rollRoom').onclick=()=>{field.value=String(1000+Math.floor(Math.random()*7000));field.oninput()}
+  for(const key of ['inviteRoom','lobbyCmd','dispatch'])el(key).onclick=async()=>{
+   if(!valid()){status.textContent='请先填写 1000–7999 的个室号。';field.focus();return}
+   const cmd='/lobby '+room.number
+   if(key==='dispatch'){
+    if(!bridge){status.textContent='请使用兔兔桌面版派遣。';return}
+    bridge.postMessage({type:'miai',room:room.number,players:room.players,count:room.count,east:room.east})
+    status.textContent='请在 Miai 窗口确认派遣，当前页面不代表入座状态。';return
+   }
+   try{await navigator.clipboard.writeText(key==='lobbyCmd'?cmd:'天凤个室 L'+room.number+' · '+el('ruleName').textContent+' · '+el('seatSummary').textContent+'，在天凤大厅发送 '+cmd+' 进入。');status.textContent='已复制。'}
+   catch{status.textContent='请手动复制 '+cmd}
+  }
+  el('goLobby').onclick=()=>{if(!bridge)return window.open('https://tenhou.net/3/','_blank');if(active)bridge.postMessage({type:'play-focus'});else launchGame(profile())}
+  paint()
+ }
  function resetFilters(){Object.assign(filters,{category:0,mode:0,keyword:'',kind:0,limit:30})}
  function identity(){
   const badge=el('identity')
@@ -160,7 +213,7 @@
   if(m.type==='look-status')skins.report(m)
   if(m.type==='table-size')skins.resizeTable(m).catch(()=>{if(el('lookStatus'))el('lookStatus').textContent='尺寸同步失败，请重新应用桌布。'})
   if(m.type==='play-status'){
-   const message=el('playMessage')||el('recoverNote')
+   const message=el('playMessage')||el('recoverNote')||el('roomStatus')
    if(message)message.textContent=m.text
   }
   if(m.type!=='play-archived'||m.owner!==owner||temporary())return
@@ -218,7 +271,9 @@
   const token=view
   identity()
   desk.hidden=false
-  if(tab==='gameNav'){
+  if(tab==='aiNav'){
+   training()
+  }else if(tab==='gameNav'){
    home()
   }else if(tab==='settings'){
    desk.innerHTML='<div class="settingsGrid prefs"><div id="appearance"></div>'+account()+login()+'</div>'
@@ -444,6 +499,15 @@
      if(!node.isConnected||!node.open||node.children.length>1)return
      const inner=document.createElement('div')
      inner.innerHTML='<p>'+r.players.map(p=>esc(p[0])).join('　')+'</p><div class="row">'+(r.log?replay(r.log):'')+'<label>局次书签 <input type="number" min="1" max="100" placeholder="第几局" value="'+(r.ts===null?'':r.ts+1)+'"></label><label><input type="checkbox" '+(r.star?'checked':'')+'> 收藏</label></div><textarea maxlength="5000" rows="3" placeholder="个人笔记，可分行记录">'+esc(r.note)+'</textarea><div class="row"><button class="primary">保存笔记与书签</button><span role="status"></span><button class="right">移除记录</button></div>'
+     if(r.log&&bridge){
+      const ai=document.createElement('button')
+      ai.textContent='Miai 复盘'
+      ai.onclick=()=>{
+       if(!confirm('将此局的天凤牌谱链接交给 Miai 在线复盘？不包含你的笔记或登录资料。'))return
+       bridge.postMessage({type:'miai',query:replayUrl(r,null).split('?')[1].split('&ts=')[0].split('&tj=')[0],players:r.rule.startsWith('三')?3:4})
+      }
+      inner.querySelector('.row').append(ai)
+     }
      node.append(inner)
      const round=inner.querySelector('input'),note=inner.querySelector('textarea'),star=inner.querySelector('[type=checkbox]'),status=inner.querySelector('[role=status]')
      function updateLink(){

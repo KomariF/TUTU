@@ -13,6 +13,12 @@ sealed partial class Tutu {
     }
     // The test build substitutes this page only for a new, isolated fixture profile.
     // No fixture data is written to a live game page or the installed app.
+    static void MockBranch(CoreWebView2 web){
+        web.AddWebResourceRequestedFilter("https://riichi.miai.moe/r/fixture/*",CoreWebView2WebResourceContext.All);
+        web.WebResourceRequested+=(s,e)=>{
+            e.Response=web.Environment.CreateWebResourceResponse(new MemoryStream(System.Text.Encoding.UTF8.GetBytes("<title>Offline branch</title>")),200,"OK","Content-Type: text/html");
+        };
+    }
     static void OpenFixture(CoreWebView2 web){
         web.AddWebResourceRequestedFilter("*",CoreWebView2WebResourceContext.All);
         web.WebResourceRequested+=(sender,args)=>{
@@ -181,6 +187,25 @@ sealed partial class Tutu {
                     await WaitUntil(async()=>await main.ExecuteScriptAsync("!document.querySelector('#rankRetry').hidden")=="true");
                     await main.ExecuteScriptAsync("document.querySelector('#gameNav').click()");
                     Console.WriteLine("PASS offline ranking fallback");
+                    await main.ExecuteScriptAsync("document.querySelector('#aiNav').click();document.querySelector('#roomNo').value='5246';document.querySelector('#roomNo').oninput();document.querySelector('#dispatch').click()");
+                    await WaitUntil(()=>Task.FromResult(app.miaiWindow!=null));
+                    var miai=app.miaiWindow.Controls.OfType<WebView2>().Single();
+                    await WaitUntil(async()=>miai.CoreWebView2!=null && await miai.ExecuteScriptAsync("document.querySelector('input[placeholder=\"1234\"]')?.value==='5246' && Array.from(document.querySelectorAll('button[aria-pressed=true]')).some(b=>b.offsetWidth&&b.textContent==='2')")=="true");
+                    var original=miai.Source.AbsoluteUri;
+                    foreach(string kind in new[]{"simulate","take-over"}){
+                        string path="/r/fixture/"+kind+"/42/actual";
+                        await miai.ExecuteScriptAsync("window.open('"+path+"','_blank','noopener')");
+                        await WaitUntil(()=>Task.FromResult(app.miaiWindow.OwnedForms.Length==1));
+                        var child=app.miaiWindow.OwnedForms.Single();
+                        var branch=child.Controls.OfType<WebView2>().Single();
+                        await WaitUntil(async()=>branch.CoreWebView2!=null && await branch.ExecuteScriptAsync("document.title==='Offline branch' && location.pathname==='"+path+"'")=="true");
+                        if(miai.Source.AbsoluteUri!=original||branch.CoreWebView2.Settings.IsWebMessageEnabled)throw new Exception("Branch isolation failed");
+                        child.Close();
+                        Console.WriteLine("PASS Miai branch "+kind);
+                    }
+                    app.miaiWindow.Close();
+                    Console.WriteLine("PASS Miai official dispatch form, no submission");
+                    await main.ExecuteScriptAsync("document.querySelector('#gameNav').click()");
                     app.playing=new PlayWindow(app,Path.Combine(app.home,"TestGame"),true,null){Opacity=0,ShowInTaskbar=false};
                     var window=app.playing;
                     window.Show();

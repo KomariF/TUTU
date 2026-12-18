@@ -21,6 +21,10 @@ sealed partial class Tutu {
         public bool previous {get;set;}
         public GameLook.Snapshot look {get;set;}
         public string query {get;set;}
+        public string room {get;set;}
+        public int players {get;set;}
+        public int count {get;set;}
+        public bool east {get;set;}
     }
     bool ClosePlay(){
         if(playing!=null && !playing.IsDisposed){
@@ -41,10 +45,114 @@ sealed partial class Tutu {
         playback=new PlayWindow(this,Path.Combine(home,"ReplayProfile"),true,"https://tenhou.net/5/?"+query);
         playback.Show();
     }
+    Form miaiWindow;
+    // Miai opens review branches with window.open(..., '_blank', 'noopener').
+    // Use an independent view in the same profile, without exposing a native bridge.
+    void ConfigureMiai(Form owner,CoreWebView2 web){
+        web.Settings.AreHostObjectsAllowed=false;web.Settings.IsWebMessageEnabled=false;
+        web.NavigationStarting+=(s,e)=>e.Cancel=!e.Uri.StartsWith("https://riichi.miai.moe/",StringComparison.Ordinal);
+        web.NewWindowRequested+=(s,e)=>{
+            e.Handled=true;
+            string url=e.Uri;
+            if(!e.IsUserInitiated||!Regex.IsMatch(url??"",@"\Ahttps://riichi\.miai\.moe/r/[^/?#]+/(simulate|take-over)/[0-9]+/[^/?#]+(?:[?#].*)?\z"))return;
+            owner.BeginInvoke(new Action(()=>OpenBranch(owner,web,url)));
+        };
+    }
+    async void OpenBranch(Form owner,CoreWebView2 parent,string url){
+        if(owner.IsDisposed)return;
+        var child=new Form{Text=url.Contains("/simulate/")?"兔兔 · Miai 推演":"兔兔 · Miai 接手",Width=1120,Height=820,StartPosition=FormStartPosition.CenterScreen};
+        var view=new WebView2{Dock=DockStyle.Fill};
+        child.Controls.Add(view);
+        try{
+            child.Show(owner);
+            await view.EnsureCoreWebView2Async(parent.Environment);
+            if(child.IsDisposed)return;
+            var web=view.CoreWebView2;
+            ConfigureMiai(child,web);
+            web.NavigationCompleted+=(s,e)=>{
+                if(!e.IsSuccess&&!child.IsDisposed&&e.WebErrorStatus!=CoreWebView2WebErrorStatus.OperationCanceled)
+                    child.Text="兔兔 · Miai 加载失败，请检查网络并按 Ctrl+R 重试";
+            };
+            web.Navigate(url);
+        }catch{
+            child.Dispose();
+            if(!owner.IsDisposed)MessageBox.Show(owner,"无法打开 Miai 分支窗口，请重新打开复盘。","兔兔");
+        }
+    }
+    async void OpenMiai(PlayRequest req){
+        if(offline){MessageBox.Show(this,"Miai 在线服务需要联网。",Title);return;}
+        if(req.players!=3&&req.players!=4)return;
+        bool review=req.query!=null;
+        if(review){
+            if(!Regex.IsMatch(req.query,@"\Alog=[0-9a-zA-Z-]{10,80}(&tw=[0-3])?\z"))return;
+        }else if(!Regex.IsMatch(req.room??"",@"\A[1-7][0-9]{3}\z")||req.count<1||req.count>=req.players)return;
+        if(miaiWindow!=null&&!miaiWindow.IsDisposed){
+            miaiWindow.WindowState=FormWindowState.Normal;miaiWindow.Activate();
+            MessageBox.Show(miaiWindow,"已有 Miai 页面，请先完成操作并关闭该窗口，再打开新的请求。","兔兔");return;
+        }
+        string value=review?"https://tenhou.net/5/?"+req.query:req.room;
+        string hint=review?"牌谱复盘 · 读取链接后请核对视角，再选择模型":"L"+req.room+" · "+req.players+"人"+(req.east?"东风":"半庄")+" · "+req.count+" 个 AI · 核对后点击派遣";
+        var form=miaiWindow=new Form{Text="兔兔 · Miai Mahjong by nanomena",Width=1120,Height=820,StartPosition=FormStartPosition.CenterScreen};
+        var panel=new ToolStrip{GripStyle=ToolStripGripStyle.Hidden};
+        var note=new ToolStripLabel("正在连接 Miai…");
+        panel.Items.Add(new ToolStripLabel(hint));
+        panel.Items.Add(new ToolStripButton(review?"复制链接":"复制房号",null,(s,e)=>{try{Clipboard.SetText(value);note.Text="已复制";}catch{note.Text="复制失败";}}));
+        panel.Items.Add(note);
+        var view=new WebView2{Dock=DockStyle.Fill};
+        form.Controls.Add(view);form.Controls.Add(panel);form.Show(this);
+        try{
+            var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(home,"MiaiProfile"));
+            if(form.IsDisposed)return;
+            await view.EnsureCoreWebView2Async(env);
+            if(form.IsDisposed)return;
+            var web=view.CoreWebView2;
+            ConfigureMiai(form,web);
+            var payload=new JavaScriptSerializer().Serialize(new {review,value,req.players,req.count,req.east});
+            const string fill=@"(p=>{
+ if(location.origin!=='https://riichi.miai.moe'||!['/','/play'].includes(location.pathname))return false
+ function pick(buttons,i,size){
+  if(buttons.length!==size||buttons[i]?.disabled)return false
+  if(buttons[i].getAttribute('aria-pressed')==='true')return true
+  if(buttons[i].getAttribute('aria-pressed')==='false')buttons[i].click()
+  return false
+ }
+ if(!pick(document.querySelectorAll('.player-switch button'),4-p.players,2))return false
+ if(!pick(document.querySelectorAll('.home-tabs button'),p.review?0:1,2))return false
+ const field=document.querySelector(p.review?'textarea':'input[placeholder=""1234""]')
+ if(!field||!field.offsetWidth||field.disabled)return false
+ if(!p.review){
+  const groups=field.closest('section')?.querySelectorAll('.choices')
+  if(!groups||groups.length!==3)return false
+  if(!pick(groups[0].querySelectorAll('button'),p.east?1:2,3))return false
+  if(groups[1].textContent.trim()!==(p.players===4?'123':'12'))return false
+  if(!pick(groups[1].querySelectorAll('button'),p.count-1,p.players-1))return false
+ }
+ if(field.value!==p.value){
+  if(field.value)return false
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field),'value').set.call(field,p.value)
+  field.dispatchEvent(new Event('input',{bubbles:true}))
+  return false
+ }
+ field.scrollIntoView({block:'center'})
+ return true
+})";
+            web.Navigate("https://riichi.miai.moe/");
+            for(int n=0;n<45;n++){
+                await Task.Delay(350);
+                if(form.IsDisposed)return;
+                if(await web.ExecuteScriptAsync(fill+"("+payload+")")=="true"){
+                    if(!form.IsDisposed)note.Text="已预填 · 尚未提交";
+                    return;
+                }
+            }
+            if(!form.IsDisposed)note.Text="未能预填，请复制后手动填写或检查网络";
+        }catch{if(!form.IsDisposed)note.Text="加载失败，请检查网络并重新打开";}
+    }
     bool HandlePlay(string json){
         if(!json.StartsWith("{"))return false;
         PlayRequest req;
         try{req=new JavaScriptSerializer().Deserialize<PlayRequest>(json);}catch{return false;}
+        if(req.type=="miai"){OpenMiai(req);return true;}
         if(req.type=="look-frame"){
             if(playing!=null&&!playing.IsDisposed&&Path.GetFileName(playing.Folder)==req.profile)playing.UpdateTable(req.look);
             return true;

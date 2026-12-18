@@ -17,11 +17,11 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("兔兔 · 安装向导")]
 [assembly: AssemblyProduct("兔兔")]
-[assembly: AssemblyVersion("1.5.3.0")]
+[assembly: AssemblyVersion("1.6.0.0")]
 
 class Installer {
     const string Key = @"HKEY_CURRENT_USER\Software\TuTuTenhou";
-    const string BuildVersion = "1.5.3";
+    const string BuildVersion = "1.6.0";
     const long MB = 1048576;
     const long Required = 160 * MB;
     readonly string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
@@ -78,7 +78,7 @@ class Installer {
             } catch(Exception ex){ Alert(ex.Message); }
         };
         if (File.Exists(Path.Combine(installed,"Tutu.exe")) && !String.IsNullOrEmpty(version)) {
-            if(version==BuildVersion) Finish(installed,"已安装兔兔");
+            if(version==BuildVersion) Get<TextBlock>("ActionLabel").Text="重新安装";
             else Get<TextBlock>("ActionLabel").Text="立即更新";
             string[] args=Environment.GetCommandLineArgs();
             int pid;Version previous;
@@ -202,7 +202,7 @@ class Installer {
     public static void RunPackage(string path,IProgress<int> progress) {
         string temp=Path.Combine(Path.GetTempPath(),"Tutu-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(temp);
-        string package=Path.Combine(temp,"TuTu-1.5.3-x64.msi");
+        string package=Path.Combine(temp,"TuTu-1.6.0-x64.msi");
         try {
             using(var source=Resource("Package"))
             using(var output=new FileStream(package,FileMode.CreateNew,FileAccess.Write,FileShare.None)){
