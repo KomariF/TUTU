@@ -91,11 +91,16 @@ if(isMainThread){
    const {id,action,key,note,star,ts,url,backup,items}=JSON.parse(raw)
    if(!validName(id))throw Error()
    database()
+   if(action==='bookmark'){
+    if(!Number.isInteger(ts)||ts<0||ts>99)throw Error()
+    if(!library.prepare('UPDATE games SET ts=? WHERE owner=? AND k=? AND removed=0 AND tw IS NOT NULL').run(ts,id,key).changes)throw Error()
+    return res.end(JSON.stringify({ok:true}))
+   }
    if(action==='career-files'){
     if(!Array.isArray(items)||items.length>12)throw Error()
     const find=library.prepare('SELECT f.xml FROM replayFiles f JOIN games g ON g.owner=f.owner AND g.log=f.log WHERE f.owner=? AND f.log=? AND g.removed=0 AND g.tw IS NOT NULL')
     const rows=items.map(log=>{
-     if(typeof log!=='string'||!/^20\d{8}gm-\w{4}-0000-[a-z0-9]{8,24}$/i.test(log))return null
+     if(typeof log!=='string'||!/^20\d{8}gm-[a-f0-9]{4}-\d{4,6}-[a-z0-9]{8,24}$/i.test(log))return null
      try{return gunzipSync(find.get(id,log).xml,{maxOutputLength:8000000}).toString('utf8')}catch{return null}
     })
     return res.end(JSON.stringify({ok:true,rows}))

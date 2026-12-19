@@ -309,7 +309,7 @@
      await open('libraryNav')
      const panel=el('historyImport')?.querySelector('details')
      if(panel){panel.open=true;panel.scrollIntoView({block:'center'})}
-    },replayUrl)
+    },replayUrl,gameReport)
    }
   }else if(tab==='aiNav'){
    training()
@@ -374,6 +374,61 @@
  tabs.forEach(k=>el(k).onclick=()=>open(k))
  function replayUrl(r,ts){
   return 'https://tenhou.net/5/?log='+r.log+(Number.isInteger(r.tw)?'&tw='+r.tw:'')+(Number.isInteger(ts)?'&ts='+ts:'')+(ts===r.ts&&Number.isInteger(r.tj)?'&tj='+r.tj:'')
+ }
+ async function gameReport(row,index,markSaved){
+  const id=owner,token=view
+  let detail=row.detail
+  if(!detail&&row.complete){
+   try{
+    const [xml]=await books('career-files',{items:[row.log]},id)
+    detail=careerGame(xml,row,id)
+   }catch{}
+  }
+  if(token!==view||id!==owner||modal.open)return
+  const privateRoom=!!Number(row.log?.split('-')[2])
+  const title='<h2>对局报告 · '+esc(compactRule(row.rule))+'</h2><p>'+esc(row.time)+' JST　'+(privateRoom?'个室 · 不计入生涯':'')+'　'+row.rank+' 位　得分 '+score(row.score)+'</p>'
+  if(!detail){
+   show(title+'<p>'+(row.complete?'文件或本人视角校验失败，请核对后重新导入原始牌谱。':'尚无完整牌谱，暂时只能查看结算摘要。')+'</p><button id="fillReport">补全历史牌谱</button>')
+   el('fillReport').onclick=async()=>{
+    modal.close()
+    if(!el('historyImport'))await open('libraryNav')
+    const panel=el('historyImport')?.querySelector('details')
+    if(panel){panel.open=true;panel.scrollIntoView({block:'center'})}
+   }
+   return
+  }
+  const hands=detail.hands,wins=hands.filter(h=>h.win),count=k=>hands.filter(h=>h[k]).length
+  const rate=n=>(100*n/hands.length).toFixed(2)+'%'
+  show('<section id="gameReport">'+title+
+   '<div class="reportStats">'+[['总局数',hands.length],['和牌',wins.length+' · '+rate(wins.length)],['放铳',count('loss')+' · '+rate(count('loss'))],['立直',count('reach')],['副露',count('open')],['平均打点',wins.length?Math.round(wins.reduce((a,h)=>a+h.win,0)/wins.length):'—']].map(([k,v])=>'<div>'+k+'<b>'+v+'</b></div>').join('')+'</div>'+
+   '<p>右侧为本人净收支，含立直棒和本场。展开查看各家打点。</p>'+
+   hands.map(h=>{
+    const result=h.draw?(h.exhaustive?'荒牌流局':h.drawType==='nm'?'流局满贯':'途中流局'):h.win?(h.tsumo?'自摸':'荣和'):h.loss?'放铳':h.hit?'被自摸':'横移'
+    return '<details><summary><b class="'+color(h.net)+'">'+(Number.isFinite(h.net)?(h.net>0?'+':'')+h.net:'—')+'</b>'+handTitle(h)+'　'+result+'</summary>'+
+     h.results.map(r=>'<p>'+esc(r.name)+'　'+(r.tsumo?'自摸':'荣和')+'　'+r.pts+' 点<br>'+r.roles.map(t=>esc(t.name)+(t.rare?(t.value===2?'（双倍役满）':'（役满）'):' '+t.value+' 番')).join(' · ')+'</p>').join('')+
+     '<div class="row"><a target="_blank" rel="noopener" href="'+esc(replayUrl(row,h.index))+'">本局回放 ↗</a><button data-ts="'+h.index+'">'+(row.ts===h.index?'已设书签':'设为书签')+'</button></div></details>'
+   }).join('')+'<p role="status"></p><div class="row"><a target="_blank" rel="noopener" href="'+esc(replayUrl(row,null))+'">完整回放 ↗</a>'+(bridge?'<button id="reviewGame">Miai 复盘</button>':'')+'</div></section>')
+  const panel=el('gameReport'),buttons=panel.querySelectorAll('[data-ts]')
+  if(index!=null){
+   const item=panel.querySelectorAll('details')[index]
+   item.open=true;item.scrollIntoView({block:'nearest'})
+  }
+  if(bridge)el('reviewGame').onclick=()=>{
+   if(confirm('将此局的天凤牌谱链接交给 Miai 在线复盘？不包含笔记或登录资料。'))
+    bridge.postMessage({type:'miai',query:replayUrl(row,null).split('?')[1],players:row.players.length})
+  }
+  for(const b of buttons)b.onclick=async()=>{
+   const msg=panel.querySelector('[role=status]')
+   if(dirty.size){msg.textContent='请先保存正在编辑的笔记与书签。';return}
+   const ts=+b.dataset.ts
+   buttons.forEach(x=>x.disabled=true)
+   try{
+    await books('bookmark',{key:row.k,ts},id)
+    row.ts=ts;markSaved?.(ts)
+    buttons.forEach(x=>x.textContent=x===b?'已设书签':'设为书签')
+   }catch{msg.textContent='保存失败，请重试。'}
+   finally{buttons.forEach(x=>x.disabled=false)}
+  }
  }
  function addCopy(summary,row){
   if(!row.log)return
@@ -546,6 +601,14 @@
      if(!node.isConnected||!node.open||node.children.length>1)return
      const inner=document.createElement('div')
      inner.innerHTML='<p>'+r.players.map(p=>esc(p[0])).join('　')+'</p><div class="row">'+(r.log?replay(r.log):'')+'<label>局次书签 <input type="number" min="1" max="100" placeholder="第几局" value="'+(r.ts===null?'':r.ts+1)+'"></label><label><input type="checkbox" '+(r.star?'checked':'')+'> 收藏</label></div><textarea maxlength="5000" rows="3" placeholder="个人笔记，可分行记录">'+esc(r.note)+'</textarea><div class="row"><button class="primary">保存笔记与书签</button><span role="status"></span><button class="right">移除记录</button></div>'
+     if(!r.shared){
+      const report=document.createElement('button')
+      report.textContent='对局报告'
+      report.onclick=()=>gameReport(r,null,index=>{
+       round.value=String(index+1);updateLink();mark()
+      })
+      inner.querySelector('.row').append(report)
+     }
      if(r.log&&bridge){
       const ai=document.createElement('button')
       ai.textContent='Miai 复盘'

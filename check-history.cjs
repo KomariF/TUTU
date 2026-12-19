@@ -42,7 +42,7 @@ async function test(channel){
  await p.click('#historyImport summary')
  const db=new DatabaseSync(tmp+'/replays.sqlite',{readOnly:true})
  const file={name:'test.json',mimeType:'application/json',buffer:json}
- const xml='<mjloggm><GO type="17" lobby="5423"/><UN n0="A" n1="TUTU" n2="C"/><INIT/><RYUUKYOKU owari="400,25,350,0,300,-25,0,0"/></mjloggm>'
+ const xml='<mjloggm><GO type="17" lobby="5423"/><UN n0="A" n1="TUTU" n2="C"/><INIT seed="0,0" oya="0"/><RYUUKYOKU owari="400,25,350,0,300,-25,0,0"/></mjloggm>'
  const batch=[file,file,{name:'2026122011gm-0011-5423-12345678.mjlog',mimeType:'application/octet-stream',buffer:gzipSync(xml)},{name:'bad.xml',mimeType:'text/xml',buffer:Buffer.from('bad')}]
  await p.setInputFiles('#historyFiles',batch)
  await p.waitForSelector('#historyStatus:text("可补全 2 场")')
@@ -60,7 +60,7 @@ async function test(channel){
  await p.click('#categories button:text("段位战")')
  await p.waitForSelector('#bookState:text("0 份完整牌谱")')
  if(!live){
- const raw=process.argv[2]?fs.readFileSync(process.argv[2],'utf8'):xml.replace('<INIT/>','<INIT seed="0,0" oya="0"/>').replace('type="17" lobby="5423"','type="41" lobby="0"').replace('n1="TUTU" n2="C"','n1="B" n2="TUTU" n3="D"')
+ const raw=process.argv[2]?fs.readFileSync(process.argv[2],'utf8'):xml.replace('type="17" lobby="5423"','type="41" lobby="0"').replace('n1="TUTU" n2="C"','n1="B" n2="TUTU" n3="D"')
  await p.route('**/books',route=>route.request().postDataJSON().action==='history-fetch'?route.fulfill({json:{ok:true,rows:raw}}):route.continue())
  }
  await p.click('#fetchHistory')
@@ -96,7 +96,7 @@ async function test(channel){
   await p.click('#careerTabs button:text-is("'+name+'")')
   assert((await p.textContent('#careerBody')).length)
  }
- const ranked=xml.replace('5423','0').replace('<INIT/>','<INIT seed="0,0" oya="0"/><N who="1" m="32"/><N who="1" m="256"/><E5/><REACH who="1" step="2"/><AGARI who="0" fromWho="1" ten="30,8000,1"/><AGARI who="2" fromWho="1" ten="30,3900,0"/><INIT seed="1,0" oya="1"/>').replace('RYUUKYOKU ','RYUUKYOKU hai1="2,3" ')
+ const ranked=xml.replace('5423','0').replace('<INIT seed="0,0" oya="0"/>','<INIT seed="0,0" oya="0"/><N who="1" m="32"/><N who="1" m="256"/><E5/><REACH who="1" step="2"/><AGARI who="0" fromWho="1" ten="30,8000,1"/><AGARI who="2" fromWho="1" ten="30,3900,0"/><INIT seed="1,0" oya="1"/>').replace('RYUUKYOKU ','RYUUKYOKU hai1="2,3" ')
  await p.click('#libraryNav')
  await p.click('#historyImport summary')
  await p.setInputFiles('#historyFiles',{name:'2026122011gm-0011-0000-11111111.mjlog',mimeType:'text/xml',buffer:Buffer.from(ranked)})
@@ -112,12 +112,37 @@ async function test(channel){
  assert.equal(sanma.立直率,'50.00%')
  assert.equal(sanma.流听率,'100.00%')
  assert.equal(sanma.副露率,'0.00%')
+ const perf=await p.evaluate(()=>{
+  const box=document.createElement('div')
+  const report=()=>{},state={metric:1,window:20,term:''}
+  const games=Array.from({length:1000},(_,i)=>({time:'2026-12-01 12:34',rule:'三般東',rank:1,players:['A','B','C'],detail:{hands:Array.from({length:8},(_,j)=>({win:j===0&&i<50?32000:0,roles:decodeYaku(k=>k==='yakuman'?'41,39':null)}))}}))
+  const t=performance.now(),labels=[]
+  for(const w of [20,50,100]){
+   state.window=w;careerPanel(box,7,games,state,report)
+   labels.push(box.querySelector('.trendPoint').textContent)
+  }
+  const duration=performance.now()-t
+  state.rare=true;careerPanel(box,8,games,state,report)
+  return {duration,labels,yaku:box.textContent}
+ })
+ assert.match(perf.labels[0],/12.50%/)
+ assert.match(perf.labels[1],/12.50%/)
+ assert.match(perf.labels[2],/6.25%/)
+ assert.match(perf.yaku,/四暗刻单骑 · 双倍役满/)
+ assert.match(perf.yaku,/大三元/)
+ console.log('PASS simulated 1000 cached matches, three trend calculations (ms)',perf.duration)
  await p.click('#careerTabs button:text-is("最近大铳")')
  assert.match(await p.textContent('#careerBody'),/11900/)
  await p.click('#careerTabs button:text-is("基本")')
  await p.click('#careerModes button:text("四麻")')
  assert.deepEqual(await metrics(),basic)
  console.log('PASS career, sanma, yonma, private exclusion, double ron, north and closed kan')
+ await p.click('#libraryNav')
+ await p.click('#categories button:text-is("个室")')
+ await p.click('.book summary')
+ await p.click('.book button:text-is("对局报告")')
+ assert.match(await p.innerText('#gameReport'),/个室 · 不计入生涯/)
+ await p.keyboard.press('Escape')
  db.close()
  console.log('PASS preview, JSON, gzip, seats, deduplication, private game, XML enrichment')
  }finally{await browser.close()}

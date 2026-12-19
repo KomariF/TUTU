@@ -385,3 +385,21 @@ header button{font-size:17px}
 .careerLine b{color:var(--accent)}
 @media(max-width:850px){#careerBody dl{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:590px){#careerBody dl{grid-template-columns:1fr}.careerBar span,.careerBar b{font-size:12px;min-width:95px}}
+
+.careerFilters{margin:16px 0;color:var(--sub);font-size:14px}
+.careerFilters .dateError{color:var(--loss)}.dateError:empty{display:none}
+#careerTabs{flex-wrap:wrap}
+#careerBody .matchRow{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;padding:14px 10px;border:0;border-radius:0;border-bottom:1px solid var(--edge);background:none;text-align:left;flex-wrap:wrap}
+#careerBody .matchRow:hover,#careerBody .trendPoint{background:var(--shade)}
+#careerBody .matchRow b,#careerBody .trendPoint,#gameReport a{color:var(--accent)}
+#careerBody .roleRow progress{flex:1;min-width:80px;accent-color:var(--accent);height:10px}
+.roleRow b{min-width:106px}
+.careerPlot svg{display:block;width:100%;margin:16px 0;cursor:crosshair;fill:var(--accent)}
+.careerPlot text{fill:var(--sub);font-size:14px}
+dialog:has(#gameReport){width:min(720px,94vw);max-height:88vh;overflow:auto}
+#gameReport summary b{float:right}
+#gameReport details{border-bottom:1px solid var(--edge);padding:10px 0}
+#gameReport details[open]{background:var(--shade);padding:12px}
+.reportStats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:14px;background:var(--shade);border-radius:10px;font-size:13px;color:var(--sub)}
+.reportStats b{display:block;font-size:17px;color:var(--base)}
+@media(max-width:650px){.reportStats{grid-template-columns:1fr 1fr}.careerPlot text{font-size:21px}.careerFilters input{max-width:140px}}
