@@ -119,11 +119,11 @@ function replayQueue(current,request,onSaved){
      retries.delete(key);consecutive=0
      if(result.files){
       count++
-      if(active(id))onSaved(id)
+      if(active(id))onSaved(id,row.pending&&result.added)
      }
     }catch{
      const attempts=(retries.get(key)?.attempts||0)+1
-     const wait=Math.min(3600000,30000*4**(attempts-1))
+     const wait=Math.min(row.pending&&attempts<30?120000:3600000,30000*4**(attempts-1))
      retries.set(key,{attempts,at:Date.now()+wait})
      delay=Math.min(delay,wait);failed++
      if(++consecutive>=3){delay=60000;break}

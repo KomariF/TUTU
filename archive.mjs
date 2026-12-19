@@ -56,6 +56,7 @@ function transaction(db,fn,preview=false){
 }
 
 export function initLibrary(db){
+ db.exec('CREATE TABLE IF NOT EXISTS pendingRooms(owner TEXT,log TEXT,tw INTEGER,PRIMARY KEY(owner,log))')
  db.exec('CREATE TABLE IF NOT EXISTS replayFiles(owner TEXT,log TEXT,xml BLOB NOT NULL,PRIMARY KEY(owner,log))')
  db.exec("CREATE TABLE IF NOT EXISTS games(owner TEXT NOT NULL,k TEXT NOT NULL,summary TEXT NOT NULL,log TEXT,note TEXT DEFAULT '',star INTEGER DEFAULT 0,ts INTEGER,removed INTEGER DEFAULT 0,PRIMARY KEY(owner,k), UNIQUE(owner,log))")
  db.exec("CREATE TABLE IF NOT EXISTS shared(owner TEXT,k TEXT,log TEXT,tw INTEGER,ts INTEGER,tj INTEGER,note TEXT,star INTEGER,PRIMARY KEY(owner,k))")

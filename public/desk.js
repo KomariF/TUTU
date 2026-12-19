@@ -233,6 +233,7 @@
    const message=el('playMessage')||el('recoverNote')||el('roomStatus')
    if(message)message.textContent=m.text
   }
+  if(m.type==='room-pending'&&m.owner===owner&&!temporary()){autoComplete();return}
   if(m.type!=='play-archived'||m.owner!==owner||temporary())return
   lastImport='已自动归档 '+m.added+' 场个人牌谱'
   if(el('playMessage'))el('playMessage').textContent=lastImport
@@ -260,7 +261,15 @@
  }
  const downloads=replayQueue(()=>temporary()?'':owner,
   (id,action,value)=>books(action,action==='history-fetch'?{key:value}:{items:value},id),
-  id=>refreshSaved(id))
+  (id,recovered)=>{
+   if(recovered){
+    bridge?.postMessage({type:'room-saved',owner:id})
+    lastImport='已补收个室牌谱'
+    if(el('playMessage'))el('playMessage').textContent=lastImport
+    if(el('recentRows'))recent()
+   }
+   refreshSaved(id)
+  })
  function autoComplete(){
   if(bridge&&owner&&!temporary())downloads.start()
  }

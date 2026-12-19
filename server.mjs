@@ -42,7 +42,7 @@ if(isMainThread){
  async function fetchReplay(id,log){
   if(!desktop||process.argv.includes('--offline')||fetching||Date.now()<nextFetch||
      typeof log!=='string'||!/^20\d{8}gm-[a-f0-9]{4}-\d{4,6}-[a-z0-9]{8,24}$/i.test(log)||
-     !library.prepare('SELECT 1 FROM games WHERE owner=? AND log=? AND removed=0 AND tw IS NOT NULL').get(id,log))throw Error()
+     !library.prepare('SELECT 1 FROM games WHERE owner=? AND log=? AND removed=0 AND tw IS NOT NULL UNION ALL SELECT 1 FROM pendingRooms WHERE owner=? AND log=?').get(id,log,id,log))throw Error()
   fetching=true
   try{
    const response=await fetch('https://tenhou.net/0/log/?'+log,{redirect:'error',signal:AbortSignal.timeout(12000)})
@@ -66,6 +66,9 @@ if(isMainThread){
   }
   return library
  }
+ function clearPending(id){
+  library.prepare('DELETE FROM pendingRooms WHERE owner=? AND (log IN (SELECT log FROM games WHERE owner=?) OR rowid NOT IN (SELECT rowid FROM pendingRooms WHERE owner=? ORDER BY rowid DESC LIMIT 40))').run(id,id,id)
+ }
  async function importPersonal(req,res){
   res.setHeader('Content-Type','application/json; charset=utf-8')
   res.setHeader('Cache-Control','no-store')
@@ -76,8 +79,18 @@ if(isMainThread){
    let raw=''
    req.setEncoding('utf8')
    for await(const part of req){raw+=part;if(raw.length>65536)throw Error()}
-   const {owner,items}=JSON.parse(raw)
-   res.end(JSON.stringify(addPersonal(database(),owner,items)))
+   const {owner,items,rooms=[]}=JSON.parse(raw)
+   if(!Array.isArray(rooms)||rooms.length>40)throw Error()
+   const db=database(),result=addPersonal(db,owner,items)
+   const queue=db.prepare('INSERT OR IGNORE INTO pendingRooms(owner,log,tw) VALUES(?,?,?)')
+   for(const {log,tw} of rooms){
+    if(typeof log!=='string'||!/^20\d{8}gm-[0-9a-f]{4}-[1-9]\d{3,5}-[a-z0-9]{8,24}$/i.test(log)||
+       !Number.isInteger(tw)||tw<0||tw>3)continue
+    queue.run(owner,log,tw)
+   }
+   clearPending(owner)
+   const pending=db.prepare('SELECT count(*) n FROM pendingRooms WHERE owner=?').get(owner).n
+   res.end(JSON.stringify({...result,pending}))
   }catch{res.writeHead(400);res.end('{}')}
  }
  async function books(req,res){
@@ -106,10 +119,12 @@ if(isMainThread){
     return res.end(JSON.stringify({ok:true,rows}))
    }
    if(action==='history-pending'){
+    clearPending(id)
     const rows=library.prepare(`SELECT g.log,g.tw FROM games g
      WHERE g.owner=? AND g.removed=0 AND g.tw IS NOT NULL AND g.log IS NOT NULL
      AND NOT EXISTS(SELECT 1 FROM replayFiles f WHERE f.owner=g.owner AND f.log=g.log)
      ORDER BY g.rowid DESC`).all(id)
+    rows.unshift(...library.prepare('SELECT log,tw,1 AS pending FROM pendingRooms WHERE owner=? ORDER BY rowid DESC').all(id))
     return res.end(JSON.stringify({ok:true,rows}))
    }
    if(action==='history-fetch')return res.end(JSON.stringify({ok:true,rows:await fetchReplay(id,key)}))

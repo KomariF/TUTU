@@ -216,6 +216,10 @@ sealed partial class Tutu {
             return true;
         }
         if(req.type=="play-state"){ReportSession();return true;}
+        if(req.type=="room-saved"){
+            if(playing!=null&&!playing.IsDisposed)playing.RoomSaved(req.owner);
+            return true;
+        }
         if(req.type=="play-focus"){
             if(playing!=null&&!playing.IsDisposed){
                 if(playing.WindowState==FormWindowState.Minimized)playing.WindowState=FormWindowState.Normal;
@@ -326,7 +330,7 @@ sealed partial class Tutu {
         // general browser storage enumeration or page-to-native message bridge.
         const string ReadList=@"(owner=>{
           if(location.origin!=='https://tenhou.net'||!/^\/3\/(?:index\.html)?$/.test(location.pathname))return null;
-          const items=[];
+          const items=[],rooms=[];
           let foreign=false,waiting=false,unknown=false;
           const next=Number(localStorage.getItem('lognext'))||0;
           for(let n=0;n<40;n++){
@@ -336,7 +340,12 @@ sealed partial class Tutu {
               const {log,oya,uname,sc}=JSON.parse(raw);
               if(!Array.isArray(uname)||!uname[0]){unknown=true;continue}
               if(uname[0]!==owner){foreign=true;continue}
-              if(!sc){if(n===39)waiting=true;continue}
+              if(!sc){
+                if(typeof log==='string'&&/^20\d{8}gm-[a-f0-9]{4}-(?!0000-)[1-9]\d{3,5}-[a-z0-9]{8,24}$/i.test(log)&&Number.isInteger(oya)&&oya>=0&&oya<4)
+                  rooms.push({log,tw:(4-oya)%4});
+                else if(n===39)waiting=true;
+                continue
+              }
               if(typeof log!=='string'||log.length>80||typeof sc!=='string'||sc.length>256||
                  !Number.isInteger(oya)||uname.length>4||uname.some(s=>s!=null&&(typeof s!=='string'||s.length>40))){
                  unknown=true;continue
@@ -344,7 +353,7 @@ sealed partial class Tutu {
               items.push({log,oya,uname,sc});
             }catch{unknown=true}
           }
-          return {items,foreign,waiting,unknown}
+          return {items,rooms,foreign,waiting,unknown}
         })";
         readonly ToolStripLabel archiveState=new ToolStripLabel();
         readonly Timer scanTimer=new Timer{Interval=3000};
@@ -368,6 +377,9 @@ sealed partial class Tutu {
             lastBatch=null;
             paused=false;scanTimer.Start();Scan();
         }
+        public void RoomSaved(string name){
+            if(!paused&&!Temporary&&name==owner&&replay==null)ArchiveStatus("已补收个室牌谱");
+        }
         void ArchiveStatus(string text){
             archiveState.Text=text;
             if(!Temporary&&!String.IsNullOrEmpty(owner)&&app.playing==this)
@@ -389,8 +401,8 @@ sealed partial class Tutu {
                 if(list==null||list.items==null)return;
                 var status="自动归档已开启 · 本档案暂无牌谱";
                 var rejected=0;
-                if(list.items.Length>0){
-                    var json=serializer.Serialize(new {owner,items=list.items});
+                if(list.items.Length>0||list.rooms.Length>0){
+                    var json=serializer.Serialize(new {owner,items=list.items,rooms=list.rooms});
                     using(var request=new HttpRequestMessage(HttpMethod.Post,Origin+"personal")){
                         request.Headers.Authorization=new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",app.replayToken);
                         request.Content=new StringContent(json,System.Text.Encoding.UTF8,"application/json");
@@ -399,13 +411,14 @@ sealed partial class Tutu {
                             var result=serializer.Deserialize<Receipt>(await response.Content.ReadAsStringAsync());
                             if(IsDisposed||paused)return;
                             rejected=result.rejected;
+                            if(result.pending>0)app.WatchPost(new {type="room-pending",owner});
                             if(result.added>0){
                                 status="已归档 "+result.added+" 场";
                                 if(lastBatch!=null&&look!=null&&tableWidth>0&&tableHeight>0)
                                     app.WatchPost(new {type="table-size",profile=Path.GetFileName(Folder),width=tableWidth,height=tableHeight,stamp=look.Stamp,rotate=true});
                                 app.WatchPost(new {type="play-archived",owner,added=result.added});
                             }else if(result.matched>0)status="个人牌谱已同步";
-                            else status="未发现可新增的牌谱";
+                            else status=result.pending>0?"个室待核对 · 结算后后台补收":"个人牌谱已检查";
                         }
                     }
                 }else if(list.foreign)status="未匹配档案昵称，请核对";
@@ -417,6 +430,7 @@ sealed partial class Tutu {
         }
         class ReplayList {
             public object[] items {get;set;}
+            public object[] rooms {get;set;}
             public bool foreign {get;set;}
             public bool waiting {get;set;}
             public bool unknown {get;set;}
@@ -425,6 +439,7 @@ sealed partial class Tutu {
             public int added {get;set;}
             public int matched {get;set;}
             public int rejected {get;set;}
+            public int pending {get;set;}
         }
         async void ConfirmClose(object sender,FormClosingEventArgs e){
             if(confirmed||replay!=null)return;

@@ -13,7 +13,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly: AssemblyTitle("兔兔 · 天凤对局与复盘")]
 [assembly: AssemblyProduct("兔兔")]
-[assembly: AssemblyVersion("1.8.0.0")]
+[assembly: AssemblyVersion("1.8.1.0")]
 
 sealed partial class Tutu : Form {
     const string Title = "兔兔 · 天凤对局与复盘";
