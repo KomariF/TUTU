@@ -1,3 +1,4 @@
+import {gzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
 
 // Only accept finished rows from the player's own entry in Tenhou Web's local replay list.
@@ -44,16 +45,18 @@ export function removeGame(db,id,key){
  // fingerprint so a later public import cannot resurrect it under a second key.
  const game=db.prepare('SELECT summary,pub FROM games WHERE owner=? AND k=? AND removed=0').get(id,key)
  if(!game)return
+ db.prepare('DELETE FROM replayFiles WHERE owner=? AND log=(SELECT log FROM games WHERE owner=? AND k=?)').run(id,id,key)
  const mask=game.pub?'{}':JSON.stringify({fingerprint:signature(JSON.parse(game.summary))})
  db.prepare("UPDATE games SET removed=1,note='',star=0,ts=NULL,summary=?,tw=NULL WHERE owner=? AND k=?").run(mask,id,key)
 }
-function transaction(db,fn){
+function transaction(db,fn,preview=false){
  db.exec('BEGIN IMMEDIATE')
- try{const result=fn();db.exec('COMMIT');return result}
+ try{const result=fn();db.exec(preview?'ROLLBACK':'COMMIT');return result}
  catch(e){db.exec('ROLLBACK');throw e}
 }
 
 export function initLibrary(db){
+ db.exec('CREATE TABLE IF NOT EXISTS replayFiles(owner TEXT,log TEXT,xml BLOB NOT NULL,PRIMARY KEY(owner,log))')
  db.exec("CREATE TABLE IF NOT EXISTS games(owner TEXT NOT NULL,k TEXT NOT NULL,summary TEXT NOT NULL,log TEXT,note TEXT DEFAULT '',star INTEGER DEFAULT 0,ts INTEGER,removed INTEGER DEFAULT 0,PRIMARY KEY(owner,k), UNIQUE(owner,log))")
  db.exec("CREATE TABLE IF NOT EXISTS shared(owner TEXT,k TEXT,log TEXT,tw INTEGER,ts INTEGER,tj INTEGER,note TEXT,star INTEGER,PRIMARY KEY(owner,k))")
  const columns=db.prepare('PRAGMA table_info(games)').all().map(c=>c.name)
@@ -82,7 +85,26 @@ function previouslyRemoved(row){
 const normalLobby=log=>Number(log.split('-')[2])===0
 export function addPersonal(db,id,items){
  if(!validName(id)||!Array.isArray(items)||items.length>40)throw Error()
- const records=items.map(r=>personalRow(id,r)).filter(Boolean)
+ return mergePersonal(db,id,items.map(r=>personalRow(id,r)).filter(Boolean),items.length)
+}
+
+// A dry run uses the same matching rules and rolls back before returning.
+export function importHistory(db,id,items,preview){
+ if(!validName(id)||!Array.isArray(items)||items.length>1000)throw Error()
+ const unique=new Map()
+ for(const item of items){
+  const row=personalRow(id,item)
+  if(!row)continue
+  if(item.xml!=null){
+   if(typeof item.xml!=='string'||item.xml.length>2000000||!item.xml.startsWith('<mjloggm')||!item.xml.endsWith('</mjloggm>'))continue
+   row.xml=item.xml
+  }
+  if(!unique.has(row.log)||row.xml)unique.set(row.log,row)
+ }
+ return mergePersonal(db,id,[...unique.values()],items.length,true,preview)
+}
+
+function mergePersonal(db,id,records,total,history=false,preview=false){
  const byResult=candidates(records,r=>normalLobby(r.log)&&signature(r.summary))
  return transaction(db,()=>{
   const pending=db.prepare('SELECT k,summary,removed,pub FROM games WHERE owner=? AND pub IS NOT NULL AND log IS NULL').all(id)
@@ -90,7 +112,8 @@ export function addPersonal(db,id,items){
   const find=db.prepare('SELECT k,tw,removed FROM games WHERE owner=? AND log=?')
   const update=db.prepare('UPDATE games SET log=?,tw=? WHERE owner=? AND k=?')
   const insert=db.prepare('INSERT INTO games(owner,k,summary,log,tw) VALUES(?,?,?,?,?)')
-  let added=0,matched=0
+  let added=0,matched=0,files=0
+  const save=db.prepare('INSERT OR IGNORE INTO replayFiles(owner,log,xml) VALUES(?,?,?)')
   for(const row of records){
    const {log,tw,summary}=row
    let target=find.get(id,log)
@@ -100,14 +123,15 @@ export function addPersonal(db,id,items){
     continue
    }
    if(target&&target.tw!=null&&target.tw!==tw)continue
+   if(row.xml)files+=save.run(id,log,gzipSync(row.xml)).changes
    matched++
    if(target?.tw!=null)continue
    if(target)update.run(log,tw,id,target.k)
    else insert.run(id,'personal:'+log,JSON.stringify(summary),log,tw)
    added++
   }
-  return {added,matched,rejected:items.length-records.length}
- })
+  return history?{added,files,skipped:total-matched,existing:matched-added}:{added,matched,rejected:total-records.length}
+ },preview)
 }
 export function addPublic(db,id,rows){
  return transaction(db,()=>{

@@ -1,4 +1,4 @@
-import {shares,importLink,restoreBooks,initLibrary,addPersonal,addPublic,validName,removeGame} from './archive.mjs'
+import {importHistory,shares,importLink,restoreBooks,initLibrary,addPersonal,addPublic,validName,removeGame} from './archive.mjs'
 import {rankingSource} from './rankings.mjs'
 import {watchSource} from './watch.mjs'
 import {DatabaseSync} from 'node:sqlite'
@@ -38,7 +38,27 @@ if(isMainThread){
  // A one-launch token restricts imports to this desktop process, not web content.
  const replayToken=process.env.TUTU_REPLAY_TOKEN
  delete process.env.TUTU_REPLAY_TOKEN
- let library
+ let library,fetching=false,nextFetch=0
+ async function fetchReplay(id,log){
+  if(!desktop||process.argv.includes('--offline')||fetching||Date.now()<nextFetch||
+     typeof log!=='string'||!/^20\d{8}gm-[a-f0-9]{4}-\d{4,6}-[a-z0-9]{8,24}$/i.test(log)||
+     !library.prepare('SELECT 1 FROM games WHERE owner=? AND log=? AND removed=0 AND tw IS NOT NULL').get(id,log))throw Error()
+  fetching=true
+  try{
+   const response=await fetch('https://tenhou.net/0/log/?'+log,{redirect:'error',signal:AbortSignal.timeout(12000)})
+   if(!response.ok){
+    if(response.status===429||response.status===403)nextFetch=Date.now()+60000
+    await response.body?.cancel()
+    throw Error()
+   }
+   let size=0,chunks=[]
+   for await(const chunk of response.body){
+    if((size+=chunk.length)>2000000)throw Error()
+    chunks.push(chunk)
+   }
+   return Buffer.concat(chunks).toString('utf8')
+  }finally{fetching=false;nextFetch=Math.max(nextFetch,Date.now()+1100)}
+ }
  function database(){
   if(!library){
    const db=new DatabaseSync('replays.sqlite')
@@ -68,9 +88,28 @@ if(isMainThread){
    let raw=''
    req.setEncoding('utf8')
    for await(const part of req){raw+=part;if(raw.length>32*1024*1024)throw Error()}
-   const {id,action,key,note,star,ts,url,backup}=JSON.parse(raw)
+   const {id,action,key,note,star,ts,url,backup,items}=JSON.parse(raw)
    if(!validName(id))throw Error()
    database()
+   if(action==='career-files'){
+    if(!Array.isArray(items)||items.length>12)throw Error()
+    const find=library.prepare('SELECT f.xml FROM replayFiles f JOIN games g ON g.owner=f.owner AND g.log=f.log WHERE f.owner=? AND f.log=? AND g.removed=0 AND g.tw IS NOT NULL')
+    const rows=items.map(log=>{
+     if(typeof log!=='string'||!/^20\d{8}gm-\w{4}-0000-[a-z0-9]{8,24}$/i.test(log))return null
+     try{return gunzipSync(find.get(id,log).xml,{maxOutputLength:8000000}).toString('utf8')}catch{return null}
+    })
+    return res.end(JSON.stringify({ok:true,rows}))
+   }
+   if(action==='history-pending'){
+    const rows=library.prepare(`SELECT g.log,g.tw FROM games g
+     WHERE g.owner=? AND g.removed=0 AND g.tw IS NOT NULL AND g.log IS NOT NULL
+     AND NOT EXISTS(SELECT 1 FROM replayFiles f WHERE f.owner=g.owner AND f.log=g.log)
+     ORDER BY g.rowid DESC`).all(id)
+    return res.end(JSON.stringify({ok:true,rows}))
+   }
+   if(action==='history-fetch')return res.end(JSON.stringify({ok:true,rows:await fetchReplay(id,key)}))
+   if(action==='history-preview'||action==='history-save')
+    return res.end(JSON.stringify({ok:true,rows:importHistory(library,id,items,action==='history-preview')}))
    if(action==='import')return res.end(JSON.stringify({ok:true,rows:importLink(library,id,url)}))
    if(action==='restore'){
     if(backup.id!==id||backup.format!=='tutu-1')throw Error()
@@ -102,7 +141,7 @@ if(isMainThread){
      if(!library.prepare('UPDATE shared SET note=?,star=?,tj=CASE WHEN ts IS ? THEN tj ELSE NULL END,ts=? WHERE owner=? AND k=?').run(note,+star,ts,ts,id,key).changes)throw Error()
     }else if(!library.prepare('UPDATE games SET note=?,star=?,ts=? WHERE owner=? AND k=? AND removed=0').run(note,+star,ts,id,key).changes)throw Error()
    }else if(action!=='list')throw Error()
-   const rows=['list','sync'].includes(action)?library.prepare('SELECT k,summary,log,note,star,ts,tw,pub FROM games WHERE owner=? AND removed=0 ORDER BY json_extract(summary,\'$.time\') DESC,rowid DESC').all(id).map(({summary,...r})=>({...JSON.parse(summary),...r})).concat(shares(library,id)).sort((a,b)=>b.time.localeCompare(a.time)):undefined
+   const rows=['list','sync'].includes(action)?library.prepare('SELECT k,summary,log,note,star,ts,tw,pub,EXISTS(SELECT 1 FROM replayFiles f WHERE f.owner=games.owner AND f.log=games.log) AS complete FROM games WHERE owner=? AND removed=0 ORDER BY json_extract(summary,\'$.time\') DESC,rowid DESC').all(id).map(({summary,...r})=>({...JSON.parse(summary),...r})).concat(shares(library,id)).sort((a,b)=>b.time.localeCompare(a.time)):undefined
    res.end(JSON.stringify({ok:true,rows}))
   }catch{res.writeHead(400);res.end('{}')}
  }
@@ -159,7 +198,7 @@ if(isMainThread){
  worker.postMessage({key,id:url.searchParams.get('id')?.trim().slice(0,60)})
  return
  }
- const type=new Map([['/','text/html'],['/app.js','text/javascript'],['/analysis.js','text/javascript'],['/style.css','text/css'],['/watch.js','text/javascript'],['/watch.css','text/css'],['/tiles.svg','image/svg+xml'],['/theme.css','text/css'],['/theme.js','text/javascript'],['/hub.js','text/javascript'],['/rankings.js','text/javascript'],['/rankings.css','text/css'],['/desk.js','text/javascript'],['/moon.jpg','image/jpeg']]).get(url.pathname)
+ const type=new Map([['/','text/html'],['/app.js','text/javascript'],['/analysis.js','text/javascript'],['/style.css','text/css'],['/watch.js','text/javascript'],['/watch.css','text/css'],['/tiles.svg','image/svg+xml'],['/theme.css','text/css'],['/theme.js','text/javascript'],['/hub.js','text/javascript'],['/rankings.js','text/javascript'],['/rankings.css','text/css'],['/career.js','text/javascript'],['/history.html','text/html'],['/history.js','text/javascript'],['/desk.js','text/javascript'],['/moon.jpg','image/jpeg']]).get(url.pathname)
  if(!type){res.writeHead(404);return res.end()}
  res.setHeader('Content-Type',type+'; charset=utf-8')
  fs.createReadStream(root+'public'+(url.pathname==='/'?'/index.html':url.pathname)).pipe(res)

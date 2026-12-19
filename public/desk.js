@@ -32,7 +32,7 @@
   return
  }
  let owner=localStorage.getItem('mine')||'',view=0
- const tabs=['aiNav','gameNav','libraryNav','settings']
+ const tabs=['careerNav','aiNav','gameNav','libraryNav','settings']
  function profile(){
   const key='play.profile.'+owner
   if(!localStorage.getItem(key))localStorage.setItem(key,crypto.randomUUID())
@@ -238,12 +238,8 @@
   if(el('playMessage'))el('playMessage').textContent=lastImport
   if(el('recoverNote'))el('recoverNote').textContent=lastImport
   recent()
-  if(!el('bookState'))return
-  const token=view
-  try{
-   const rows=await books('list')
-   if(token===view)updateLibrary(token,rows)
-  }catch{}
+  refreshSaved(owner)
+  autoComplete()
  })
  function recovery(){
   const previous=localStorage.getItem('play.profile.')
@@ -262,6 +258,23 @@
   if(!d.ok)throw Error()
   return d.rows
  }
+ const downloads=replayQueue(()=>temporary()?'':owner,
+  (id,action,value)=>books(action,action==='history-fetch'?{key:value}:{items:value},id),
+  id=>refreshSaved(id))
+ function autoComplete(){
+  if(bridge&&owner&&!temporary())downloads.start()
+ }
+ let refreshTicket=0
+ async function refreshSaved(id){
+  if(!el('bookState')&&!el('career'))return
+  const token=view,ticket=++refreshTicket
+  try{
+   const rows=await books('list',{},id)
+   if(ticket!==refreshTicket||token!==view||owner!==id)return
+   if(el('bookState'))updateLibrary(token,rows)
+   el('career')?.updateCareer?.(rows)
+  }catch{}
+ }
  function updateLibrary(token,rows){
   if(refreshLibrary)refreshLibrary(rows)
   else library(token,null,rows)
@@ -277,7 +290,7 @@
   }).catch(()=>{})
  }
  setInterval(sync,120000)
- window.addEventListener('online',sync)
+ window.addEventListener('online',()=>{sync();autoComplete()})
  if(bridge)setInterval(()=>{if(owner)fetch('/refresh',{method:'POST'}).catch(()=>{})},20*60*1000)
  window.closeDesk=()=>{
   view++;refreshLibrary=null;skins.close();desk.hidden=true;desk.replaceChildren()
@@ -288,16 +301,27 @@
   const token=view
   identity()
   desk.hidden=false
-  if(tab==='aiNav'){
+  if(tab==='careerNav'){
+   if(!owner)desk.innerHTML=account()
+   else{
+    const id=owner
+    showCareer(desk,id,(action,items)=>books(action,{items},id),async()=>{
+     await open('libraryNav')
+     const panel=el('historyImport')?.querySelector('details')
+     if(panel){panel.open=true;panel.scrollIntoView({block:'center'})}
+    },replayUrl)
+   }
+  }else if(tab==='aiNav'){
    training()
   }else if(tab==='gameNav'){
    home()
   }else if(tab==='settings'){
    desk.innerHTML='<div class="settingsGrid prefs"><div id="appearance"></div>'+account()+login()+'</div>'
   }else{
-   desk.innerHTML=owner?'<section class="panel"><div class="row"><h2>'+esc(owner)+' 的牌谱库</h2><button id="switchPlayer" class="right">切换昵称</button></div><p>在兔兔内进入天凤后自动检查本机个人牌谱，结算后保留本人视角。公开战绩用于补充开局时间和规则。只有时段的记录尚未匹配到准确分钟。</p>'+recovery()+'<details><summary>个人数据统计</summary><div id="bookStats" class="cards"></div><p>默认只统计段位战。切换到「个室」单独统计真人和 AI 个室。</p></details><details><summary>备份与恢复</summary><p>导出当前昵称的牌谱索引、分享链接、笔记、收藏、书签和段位记录，另含本机收藏玩家。明文文件，请妥善保管。不含登录信息、素材或完整回放。</p><div class="row"><label><input type="checkbox" id="revive"> 恢复已移除的对局</label><button id="backupBooks">导出备份</button><label class="tool">恢复备份<input hidden type="file" id="restoreBooks" accept=".json"></label></div></details><div class="row" style="margin-top:16px"><input aria-label="天凤分享链接" id="shareUrl" placeholder="粘贴天凤牌谱链接" maxlength="2048"><button class="primary" id="addShare">导入牌谱</button></div><p role="status" id="bookNotice"></p><div class="row" id="categories" style="margin:16px 0"><button>我的对局</button><button>他人分享</button><button>我的收藏</button><button>段位战</button><button>个室</button></div><div class="row"><input aria-label="搜索牌谱" id="keyword" placeholder="日期、玩家、规则、笔记或编号"><select aria-label="人数" id="bookMode"><option>全部人数</option><option>四麻</option><option>三麻</option></select><select aria-label="牌谱类型" id="bookKind"><option>全部</option><option>已有链接</option><option>等待链接</option><option>收藏</option><option>个人牌谱</option></select></div><p id="bookState" role="status">正在读取…</p><div id="books"></div></section>':account()
+   desk.innerHTML=owner?'<section class="panel"><div class="row"><h2>'+esc(owner)+' 的牌谱库</h2><button id="switchPlayer" class="right">切换昵称</button></div><p>在兔兔内进入天凤后自动检查本机个人牌谱，结算后保留本人视角。公开战绩用于补充开局时间和规则。只有时段的记录尚未匹配到准确分钟。</p>'+recovery()+'<div id="historyImport"></div><details><summary>个人数据统计</summary><button id="toCareer">查看个人生涯 →</button><div id="bookStats" class="cards"></div><p>默认只统计段位战。切换到「个室」单独统计真人和 AI 个室。</p></details><details><summary>备份与恢复</summary><p>导出当前昵称的牌谱索引、分享链接、笔记、收藏、书签和段位记录，另含本机收藏玩家。明文文件，请妥善保管。不含登录信息、素材或完整回放。</p><div class="row"><label><input type="checkbox" id="revive"> 恢复已移除的对局</label><button id="backupBooks">导出备份</button><label class="tool">恢复备份<input hidden type="file" id="restoreBooks" accept=".json"></label></div></details><div class="row" style="margin-top:16px"><input aria-label="天凤分享链接" id="shareUrl" placeholder="粘贴天凤牌谱链接" maxlength="2048"><button class="primary" id="addShare">导入牌谱</button></div><p role="status" id="bookNotice"></p><div class="row" id="categories" style="margin:16px 0"><button>我的对局</button><button>他人分享</button><button>我的收藏</button><button>段位战</button><button>个室</button></div><div class="row"><input aria-label="搜索牌谱" id="keyword" placeholder="日期、玩家、规则、笔记或编号"><select aria-label="人数" id="bookMode"><option>全部人数</option><option>四麻</option><option>三麻</option></select><select aria-label="牌谱类型" id="bookKind"><option>全部</option><option>已有链接</option><option>等待链接</option><option>收藏</option><option>个人牌谱</option><option>完整牌谱</option><option>待下载牌谱</option></select></div><p id="bookState" role="status">正在读取…</p><div id="books"></div></section>':account()
    if(owner){
     if(focus)resetFilters()
+    el('toCareer').onclick=()=>open('careerNav')
     el('switchPlayer').onclick=()=>open('settings').then(()=>el('mine')?.focus())
     if(el('recoverGames'))el('recoverGames').onclick=()=>{
      if(localStorage.getItem('temporary')==='1'){el('recoverNote').textContent='临时模式下不读取个人牌谱。';return}
@@ -324,8 +348,8 @@
       localStorage.removeItem('play.profile.')
      }
     }
-    owner=id;localStorage.setItem('mine',id)
-    if(tab==='gameNav'){open(tab);sync()}else open('libraryNav')
+    owner=id;localStorage.setItem('mine',id);autoComplete()
+    if(tab==='gameNav'||tab==='careerNav'){open(tab);sync()}else open('libraryNav')
    }
    el('unbind').onclick=()=>{resetFilters();bridge?.postMessage({type:'play-stop'});lastImport='';owner='';localStorage.removeItem('mine');open('libraryNav')}
   }
@@ -337,6 +361,7 @@
     lastImport=''
     if(el('playMessage'))el('playMessage').textContent=''
     mode()
+    if(!temporary())autoComplete()
    }
    if(el('erase')){
     el('erase').disabled=!bridge
@@ -417,6 +442,9 @@
     notice.textContent=result.added?'已导入分享链接，回放可用性以天凤为准。':'已存在该视角，保留原有笔记和书签。'
    }catch{notice.textContent='导入失败，请检查天凤牌谱链接和视角。'}
   }
+  setupHistory(el('historyImport'),id,(action,items)=>books(action,action==='history-fetch'?{key:items}:{items},id),
+   ()=>view===token&&owner===id&&!temporary()&&!dirty.size,
+   async()=>{const rows=await books('list',{},id);if(view===token)refreshLibrary(rows);if(owner===id)autoComplete()},downloads)
   el('backupBooks').onclick=async()=>{
    if(dirty.size)return notice.textContent='请先保存笔记。'
    try{
@@ -447,6 +475,7 @@
     }
     if(token!==view||!confirm('合并 '+backup.rows.length+' 条记录到 '+id+'？保留已有笔记、收藏和书签，合并收藏玩家。'+(backup.revive?'同时恢复已移除的个人对局。':'跳过已移除的个人对局。')))return
     const count=await books('restore',{backup},id)
+    if(owner===id)autoComplete()
     if(players.length){
      const merged=[...new Set([...fav,...players])]
      localStorage.setItem('fav',JSON.stringify(merged));fav=merged
@@ -463,7 +492,7 @@
    entries=rows.map(row=>{
     const edit=editors.get(row.k)
     if(!edit)return row
-    Object.assign(edit.row,{time:row.time,rule:row.rule,log:row.log,tw:row.tw,pub:row.pub})
+    Object.assign(edit.row,{time:row.time,rule:row.rule,log:row.log,tw:row.tw,pub:row.pub,complete:row.complete})
     edit.updateLink()
     return edit.row
    })
@@ -482,13 +511,13 @@
    tabs.forEach((b,i)=>{b.classList.toggle('primary',i===category);b.setAttribute('aria-pressed',String(i===category))})
    const term=keyword.value.trim().toLowerCase().split(/\s+/)
    const privateGame=r=>!!Number(r.log?.split('-')[2])
-   const matches=entries.filter(r=>[!r.shared,r.shared,r.star,!r.shared&&!privateGame(r),!r.shared&&privateGame(r)][category]&&(!filters.mode||r.rule.startsWith(filters.mode===1?'四':'三'))&&term.every(t=>[r.time,r.rule,compactRule(r.rule),r.note,r.log,...r.players.map(p=>p[0])].some(v=>v?.toLowerCase().includes(t)))&&[true,r.log,!r.log,r.star,!r.shared&&r.tw!=null][filter.selectedIndex])
+   const matches=entries.filter(r=>[!r.shared,r.shared,r.star,!r.shared&&!privateGame(r),!r.shared&&privateGame(r)][category]&&(!filters.mode||r.rule.startsWith(filters.mode===1?'四':'三'))&&term.every(t=>[r.time,r.rule,compactRule(r.rule),r.note,r.log,...r.players.map(p=>p[0])].some(v=>v?.toLowerCase().includes(t)))&&[true,r.log,!r.log,r.star,!r.shared&&r.tw!=null,r.complete,!r.shared&&r.tw!=null&&!r.complete][filter.selectedIndex])
    el('bookStats').innerHTML=[4,3].map(n=>{
     const a=matches.filter(r=>!r.shared&&privateGame(r)===(category===4)&&r.players.length===n)
     const mean=f=>a.reduce((s,r)=>s+f(r),0)/a.length
     return '<div class="stable"><b>'+(category===4?'个室':'段位战')+' · '+n+' 人 · '+a.length+' 场</b>'+(a.length?'<p>平均顺位 '+mean(r=>r.rank).toFixed(2)+'　平均得分 '+score(mean(r=>r.score))+'</p><p>一位率 '+(100*mean(r=>+(r.rank===1))).toFixed(1)+'%　末位率 '+(100*mean(r=>+(r.rank===n))).toFixed(1)+'%</p>':'')+'</div>'
    }).join('')
-   state.textContent=matches.length+' 场 · '+matches.filter(r=>r.log).length+' 条链接 · '+matches.filter(r=>!r.shared&&r.tw!=null).length+' 条个人牌谱'
+   state.textContent=matches.length+' 场 · '+matches.filter(r=>r.log).length+' 条链接 · '+matches.filter(r=>!r.shared&&r.tw!=null).length+' 条个人牌谱 · '+matches.filter(r=>r.complete).length+' 份完整牌谱'
    for(const child of [...list.children])if(!background||!child.querySelector('textarea'))child.remove()
    if(focus)limit=Math.max(limit,matches.findIndex(r=>r.k===focus||r.pub===focus)+1)
    const visible=matches.slice(0,limit)
@@ -563,5 +592,5 @@
  }
  bridge?.postMessage({type:'play-state'})
  open('gameNav')
- if(owner&&!temporary())sync()
+ if(owner&&!temporary()){sync();autoComplete()}
 })()

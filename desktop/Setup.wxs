@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
- <Product Id="*" Name="兔兔 · 天凤对局与复盘" Language="2052" Codepage="936" Version="1.6.1" Manufacturer="兔兔" UpgradeCode="90C4993F-FC69-462C-8DE8-79323AD51126">
-  <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited" Platform="x64" SummaryCodepage="936" Description="兔兔 · 天凤对局与复盘 1.6.1"/>
+ <Product Id="*" Name="兔兔 · 天凤对局与复盘" Language="2052" Codepage="936" Version="1.7.0" Manufacturer="兔兔" UpgradeCode="90C4993F-FC69-462C-8DE8-79323AD51126">
+  <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited" Platform="x64" SummaryCodepage="936" Description="兔兔 · 天凤对局与复盘 1.7.0"/>
   <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="已经安装了更高版本的兔兔。" />
   <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
   <Icon Id="TutuIcon.exe" SourceFile="build/Tutu.ico"/>
@@ -78,6 +78,9 @@
     <File Id="RankUI" Source="build/app/public/rankings.js"/>
     <File Id="RankStyle" Source="build/app/public/rankings.css"/>
     <File Id="Hub" Source="build/app/public/hub.js"/>
+    <File Id="CareerUI" Source="build/app/public/career.js"/>
+    <File Id="HistoryGuide" Source="build/app/public/history.html"/>
+    <File Id="HistoryUI" Source="build/app/public/history.js"/>
     <File Id="Desk" Source="build/app/public/desk.js"/>
     <File Id="Index" Source="build/app/public/index.html"/>
     <File Id="View" Source="build/app/public/app.js"/>
