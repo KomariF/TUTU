@@ -228,11 +228,11 @@ let timer
 el('archives').onclick=async()=>{
  clearTimeout(timer)
  show('<h3>历史数据</h3><p>补齐选定月份的段位战和凤凰桌牌谱索引。同步期间可继续查询，完成后请重新查询玩家。</p><div id="archiveControls"></div><p>更早年份可将天凤年度 ZIP 拖到项目目录中的 import-year.cmd。请保留压缩包原样。</p><a href="https://tenhou.net/sc/raw/" target="_blank" rel="noopener">天凤官方年度归档 ↗</a>')
- if(window.chrome?.webview){
+ if(desktopBridge){
  const button=document.createElement('button')
  button.className='watch'
  button.textContent='导入年度 ZIP'
- button.onclick=()=>window.chrome.webview.postMessage('import-year')
+ button.onclick=()=>desktopBridge.postMessage('import-year')
  el('archiveControls').nextElementSibling.replaceChildren(button)
  }
  async function refresh(){

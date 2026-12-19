@@ -3,7 +3,7 @@ function leaveLobby(){
 }
 ;(()=>{
  if(location.search==='?tools')return
- const bridge=window.chrome?.webview, lobby=el('lobby')
+ const bridge=desktopBridge, lobby=el('lobby')
  const opts={highlight:true,alerts:false,sound:true,tray:false,...JSON.parse(localStorage.getItem('watchPrefs')||'{}')}
  const seen=new Map(JSON.parse(localStorage.getItem('watchSeen')||'[]'))
  const fields=['people','room','format','grade']
@@ -64,9 +64,9 @@ function leaveLobby(){
   w('saved').onclick=e=>{if(e.target.dataset.removeId){toggleFav(e.target.dataset.removeId);manage()}}
  }
  function settings(){
-  show('<h3>观战设置</h3><div id="wg-settings">'+toggle('highlight','高亮收藏玩家')+toggle('alerts',bridge?'收藏玩家开局时显示 Windows 通知':'收藏玩家开局时显示页内提醒')+
-   (bridge?toggle('sound','播放麻将提示音')+toggle('tray','最小化到系统托盘')+'<button id="wg-test" class="wg-btn">测试提醒</button>':'')+
-   '<p>启用后约每 45 秒检查公开列表，首次加载不提醒。关闭兔兔后停止检查。系统通知受 Windows 设置影响。</p></div>')
+  show('<h3>观战设置</h3><div id="wg-settings">'+toggle('highlight','高亮收藏玩家')+toggle('alerts',bridge?'收藏玩家开局时显示系统通知':'收藏玩家开局时显示页内提醒')+
+   (bridge?toggle('sound',window.tutuDesktop?'播放系统提示音':'播放麻将提示音')+(window.tutuDesktop?'':toggle('tray','最小化到系统托盘'))+'<button id="wg-test" class="wg-btn">测试提醒</button>':'')+
+   '<p>启用后约每 45 秒检查公开列表，首次加载不提醒。关闭兔兔后停止检查。提醒受系统通知设置影响。</p></div>')
   w('settings').onchange=e=>{
    opts[e.target.id.slice(3)]=e.target.checked
    if(e.target===w('alerts'))baseline=false
@@ -76,7 +76,7 @@ function leaveLobby(){
   }
   if(bridge)w('test').onclick=()=>{
    bridge.postMessage({type:'watch-test',sound:opts.sound})
-   banner('测试提醒已发送。若未显示，请检查 Windows 通知设置。')
+   banner('测试提醒已发送。若未显示，请检查系统通知设置。')
   }
  }
  function configure(){

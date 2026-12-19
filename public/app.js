@@ -1,4 +1,5 @@
 const $=s=>document.querySelector(s), el=id=>$('#'+id)
+const desktopBridge=window.tutuDesktop||window.chrome?.webview
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const score=n=>(n>0?'+':'')+n.toFixed(1),color=n=>n>0?'plus':n<0?'minus':''
 let data,rows,page=1,desc=true,seq=0
@@ -211,8 +212,8 @@ el('list').onclick=e=>{
 
 
 // Desktop messages carry status only. Release URLs and file paths stay in the native updater.
-if(location.search!=='?tools'&&window.chrome?.webview){
- const bridge=window.chrome.webview
+if(location.search!=='?tools'&&desktopBridge&&!window.tutuDesktop){
+ const bridge=desktopBridge
  const notes=el('updateNotes'),box=el('updateBox'),action=el('updateAction'),bar=el('updateProgress')
  el('uninstall').hidden=false
  el('uninstall').onclick=()=>bridge.postMessage('uninstall')

@@ -1,6 +1,8 @@
 # 兔兔 TUTU · 天凤对局与复盘
 
-在兔兔里打天凤，赛后自动归档牌谱。打开「生涯」分别查看四麻和三麻的和牌率、放铳率与立直表现，也可以查战绩、看升段进度、写复盘笔记。兔兔是非官方的 Windows 桌面助手。
+在兔兔里打天凤，赛后自动归档牌谱。打开「生涯」分别查看四麻和三麻的和牌率、放铳率与立直表现，也可以查战绩、看升段进度、写复盘笔记。兔兔是非官方的天凤桌面助手。
+
+Windows 正式版的安装与更新方式见下文。[macOS 测试版说明](macos/README.md)包含 Apple 芯片和 Intel 两种构建方式，仍需 Mac 真机验证。
 
 **[下载安装包 · Windows 10 / 11（64 位）](https://github.com/KomariF/TUTU/releases/download/v1.8.1/TuTu-Setup-1.8.1-x64.exe)**　v1.8.1　[版本说明](https://github.com/KomariF/TUTU/releases/tag/v1.8.1)
 

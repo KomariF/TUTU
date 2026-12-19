@@ -1,5 +1,5 @@
 ;(()=>{
- const desk=el('desk'),bridge=window.chrome?.webview
+ const desk=el('desk'),bridge=desktopBridge
  const valid=id=>id&&id.length<=40&&!/^(NoName$|ID[0-9a-z]{8}-)|https?:|[?&]log=/i.test(id)
  function opponents(host){
   host.innerHTML='<h2>同桌战绩</h2><p>仅在允许的场景或赛后查询。输入公开昵称，勿填引继码。</p><div class="row"><input id="other" placeholder="完整公开昵称" maxlength="40" aria-label="同桌玩家"><select id="seats" aria-label="人数"><option value="四">四麻</option><option value="三">三麻</option></select><button class="primary" id="lookupOther">查询</button></div><div class="row" id="others"></div><p role="status" id="otherResult"></p>'

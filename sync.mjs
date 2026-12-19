@@ -5,7 +5,8 @@ const base='https://tenhou.net/sc/raw/'
 fs.mkdirSync('cache',{recursive:true})
 const size=p=>fs.existsSync(p)?fs.statSync(p).size:0
 function get(file,path){
- const buf=execFileSync('curl.exe',['-fsSL','--retry','2','--connect-timeout','10','--max-time','45',base+file],{maxBuffer:5000000,windowsHide:true})
+ const curl=process.platform==='win32'?'curl.exe':process.platform==='darwin'?'/usr/bin/curl':'curl'
+ const buf=execFileSync(curl,['-q','-fsSL','--retry','2','--connect-timeout','10','--max-time','45',base+file],{maxBuffer:5000000,windowsHide:true})
  if(path.endsWith('.gz'))gunzipSync(buf)
  else if(!buf.toString().includes('scb'))throw Error('Invalid index')
  fs.writeFileSync(path+'.part',buf);fs.renameSync(path+'.part',path)

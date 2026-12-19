@@ -1,0 +1,47 @@
+name: macOS preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/macos-preview.yml'
+      - 'macos/**'
+permissions:
+  contents: read
+jobs:
+  package:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[mac-preview]')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install build and offline test tools
+        run: |
+          python3 -m pip install Pillow
+          npm install --no-save --no-package-lock --ignore-scripts playwright@1.62.1
+      - name: Build app, test matching architecture, verify disk image
+        run: |
+          test "$(node -p 'process.arch')" = "${{ matrix.arch }}"
+          bash macos/make-dmg.sh "${{ matrix.arch }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TuTu-preview-${{ matrix.arch }}
+          path: dist/*.dmg*
+          if-no-files-found: error
+          retention-days: 7

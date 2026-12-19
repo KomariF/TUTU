@@ -163,7 +163,7 @@ const skins=(()=>{
   if(!source||look?.stamp!==stamp)return
   if(rotate&&!source.extra?.length)return
   const table=await tableImage(choose(profile,source,rotate),{width,height})
-  window.chrome.webview.postMessage({type:'look-frame',profile,look:{width,height,stamp,table,rotate}})
+  desktopBridge.postMessage({type:'look-frame',profile,look:{width,height,stamp,table,rotate}})
  }
  const selected=new Map()
  function choose(profile,source,rotate){
