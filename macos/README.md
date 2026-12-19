@@ -4,7 +4,14 @@
 
 ## 安装与使用
 
-解压对应架构的 ZIP，将 TuTu.app 拖到「应用程序」。测试包没有 Apple Developer ID 签名和公证，系统可能会阻止启动。遇到系统拦截请暂停测试，保留提示截图，无需关闭系统保护。
+**[Apple 芯片 · arm64](https://github.com/KomariF/TUTU/releases/download/v1.8.1-macos-preview.1/TuTu-1.8.1-macOS-preview-arm64.dmg)**　**[Intel · x64](https://github.com/KomariF/TUTU/releases/download/v1.8.1-macos-preview.1/TuTu-1.8.1-macOS-preview-x64.dmg)**　[更新说明与校验文件](https://github.com/KomariF/TUTU/releases/tag/v1.8.1-macos-preview.1)
+
+1. 点左上角  →「关于本机」。显示 Apple M 系列芯片选 **arm64**，显示 Intel 处理器选 **x64**。请下载对应的 `.dmg` 文件，目标系统为 macOS 13 及以上。
+2. 双击 DMG，把 **TuTu.app** 拖到 **Applications（应用程序）**，复制完成后推出磁盘映像。从「应用程序」打开 TuTu。
+3. 测试版未使用 Apple Developer ID 签名，也未公证。如果系统提示无法验证开发者，请先取消。仅在确认下载自本仓库、信任文件且校验一致时，进入「系统设置 → 隐私与安全性」，在「安全性」下找到 TuTu，点「仍要打开」，按提示验证并确认打开。[Apple 官方说明](https://support.apple.com/zh-cn/102445)
+4. 首次启动请联网同步战绩。在「我的」设置天凤公开昵称，引继码只在天凤官方页面输入。
+
+**校验方法**　打开「终端」，输入 `shasum -a 256 `（末尾留一个空格），把下载的 DMG 拖进终端后回车。对照发布页同名 `.sha256` 文件中的第一串字符。若校验不符、系统提示文件已损坏或含恶意软件，请停止安装。无需关闭系统安全保护。
 
 - 首次启动需要联网同步天凤公开战绩。在「我的」设置公开昵称，进入天凤后仅在天凤官方页面输入引继码。
 - 按 ⌘1 返回兔兔，⌘2 打开同桌战绩。仅在允许的场景或赛后使用查询。用 ⌘Q 退出。
@@ -23,7 +30,7 @@
 
 也可手动运行仓库的 macOS preview 工作流，分别在 [GitHub 托管的两种 Mac 环境](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)上测试。工作流不会创建 Release。测试使用临时数据目录、离线服务和模拟的天凤页面，不向外派遣 AI。
 
-## 发布前真机检查
+## 正式发布前真机检查
 
 1. 分别在两种芯片的 Mac 启动应用，检查首次同步、战绩查询、年度 ZIP 导入与保存备份。
 2. 用测试昵称登录天凤，完整退出重开，检查档案、登录、临时模式与清除功能。

@@ -2,13 +2,30 @@
 
 在兔兔里打天凤，赛后自动归档牌谱。打开「生涯」分别查看四麻和三麻的和牌率、放铳率与立直表现，也可以查战绩、看升段进度、写复盘笔记。兔兔是非官方的天凤桌面助手。
 
-Windows 正式版的安装与更新方式见下文。[macOS 测试版说明](macos/README.md)包含 Apple 芯片和 Intel 两种构建方式，仍需 Mac 真机验证。
+## Windows 正式版
 
 **[下载安装包 · Windows 10 / 11（64 位）](https://github.com/KomariF/TUTU/releases/download/v1.8.1/TuTu-Setup-1.8.1-x64.exe)**　v1.8.1　[版本说明](https://github.com/KomariF/TUTU/releases/tag/v1.8.1)
 
 已安装 v1.2.0 或更高版本？打开兔兔，在更新提醒里点「下载更新」→「安装并重启」。v1.5.0 的手动检查入口在「我的 → 关于兔兔」，v1.5.1 起移至标题栏最小化按钮左侧。
 
 已安装 v1.8.1 测试版？同版本不会触发更新提醒。请退出兔兔，下载上方正式版，沿用原目录选择「重新安装」，无需先卸载。
+
+## macOS 测试版 · v1.8.1
+
+**[Apple 芯片 · arm64](https://github.com/KomariF/TUTU/releases/download/v1.8.1-macos-preview.1/TuTu-1.8.1-macOS-preview-arm64.dmg)**　**[Intel · x64](https://github.com/KomariF/TUTU/releases/download/v1.8.1-macos-preview.1/TuTu-1.8.1-macOS-preview-x64.dmg)**　[更新说明与校验文件](https://github.com/KomariF/TUTU/releases/tag/v1.8.1-macos-preview.1)
+
+首次提供 Mac 版，支持天凤对局、牌谱归档、生涯统计和 Miai 复盘。两个版本均已通过 [Mac 自动化测试](https://github.com/KomariF/TUTU/actions/runs/50532482490)，联网实战仍需验证。Mac 版手动更新，Windows 用户无需操作。
+
+### 首次安装
+
+1. 点左上角  →「关于本机」。显示 Apple M 系列芯片选 **arm64**，显示 Intel 处理器选 **x64**。请下载对应的 `.dmg` 文件，目标系统为 macOS 13 及以上。
+2. 双击 DMG，把 **TuTu.app** 拖到 **Applications（应用程序）**，复制完成后推出磁盘映像。从「应用程序」打开 TuTu。
+3. 测试版未使用 Apple Developer ID 签名，也未公证。如果系统提示无法验证开发者，请先取消。仅在确认下载自本仓库、信任文件且校验一致时，进入「系统设置 → 隐私与安全性」，在「安全性」下找到 TuTu，点「仍要打开」，按提示验证并确认打开。[Apple 官方说明](https://support.apple.com/zh-cn/102445)
+4. 首次启动请联网同步战绩。在「我的」设置天凤公开昵称，引继码只在天凤官方页面输入。
+
+**校验方法**　打开「终端」，输入 `shasum -a 256 `（末尾留一个空格），把下载的 DMG 拖进终端后回车。对照发布页同名 `.sha256` 文件中的第一串字符。若校验不符、系统提示文件已损坏或含恶意软件，请停止安装。无需关闭系统安全保护。
+
+[从 Windows 迁移备份、快捷键和本地数据说明](macos/README.md)
 
 ## v1.8.1 · 个室牌谱自动补收
 
