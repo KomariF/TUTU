@@ -105,6 +105,17 @@ sealed partial class Tutu {
             return await main.ExecuteScriptAsync("document.querySelector('#tableSize').textContent.includes('"+measured[0]+" × "+measured[1]+"')")=="true";
         });
         Console.WriteLine("PASS resizing with sidebar, desktop preview and game board match");
+        var previousTable=await game.ExecuteScriptAsync("localStorage.backgroundImage");
+        playing.Dispose();
+        var privateLook=new GameLook(data);
+        playing=new PlayWindow(this,path,false,null,null,privateLook,"7396"){Opacity=0,ShowInTaskbar=false};
+        playing.Show();
+        game=playing.Controls.OfType<WebView2>().First(x=>x.Dock==DockStyle.Fill);
+        await WaitUntil(async()=>game.CoreWebView2!=null&&await game.ExecuteScriptAsync("location.search==='?L7396'&&document.readyState==='complete'")=="true");
+        if(!await privateLook.Verify(game.CoreWebView2)||previousTable==await game.ExecuteScriptAsync("localStorage.backgroundImage"))
+            throw new Exception("Private room reused old table URL");
+        await WaitUntil(async()=>privateLook.TableRequested&&privateLook.ConfigRequested&&await game.ExecuteScriptAsync("localStorage.msk==='81d8cf'&&!!document.querySelector('div[style*=tutu-assets]')")=="true");
+        Console.WriteLine("PASS private room fresh table, RGB and SE");
         await game.ExecuteScriptAsync("localStorage.msk='aabbcc'");
         playing.Dispose();
         var restore=new GameLook(new GameLook.Snapshot{restore=true});
@@ -139,7 +150,7 @@ sealed partial class Tutu {
         Console.WriteLine("PASS sanma settlement to home and library in "+elapsed.ElapsedMilliseconds+" ms");
         // The next result arrives while the library stays open. Its seat is
         // independent of finishing position. No manual refresh is allowed.
-        await control.ExecuteScriptAsync(@"window.second={log:'2026121422gm-0009-0000-11223355',oya:3,uname:['兔兔','青','白','南']};
+        await control.ExecuteScriptAsync(@"window.second={log:'2026121422gm-0009-7396-11223355',oya:3,uname:['兔兔','青','白','南']};
           localStorage.lognext='6';localStorage.log5=JSON.stringify(second);");
         await Task.Delay(3500);
         if(await main.ExecuteScriptAsync("document.querySelectorAll('.book').length")!="1")throw new Exception("Unfinished yonma");
@@ -149,6 +160,9 @@ sealed partial class Tutu {
         await main.ExecuteScriptAsync("document.querySelector('#gameNav').click()");
         await WaitUntil(async()=>await main.ExecuteScriptAsync("document.querySelector('.recentGame a')?.href.endsWith('11223355&tw=1')")=="true");
         if(elapsed.ElapsedMilliseconds>=10000)throw new Exception("Yonma archive exceeded 10 s");
+        await main.ExecuteScriptAsync("document.querySelector('#libraryNav').click()");
+        await WaitUntil(async()=>await main.ExecuteScriptAsync("document.querySelector('.book .pill')?.textContent==='个室' && document.querySelector('#bookStats').textContent.includes('4 人 · 0 场')")=="true");
+        Console.WriteLine("PASS private archive and ranking isolation");
         Console.WriteLine("PASS yonma settlement to library and home in "+elapsed.ElapsedMilliseconds+" ms");
         await main.ExecuteScriptAsync("document.querySelector('#libraryNav').click()");
         await control.ExecuteScriptAsync("localStorage.log3=JSON.stringify({...first,log:'2026121420gm-0009-0000-11223344',oya:0,uname:['兔兔','青','白','南'],sc:'0,-18,0,12,0,45,0,-39'})");
@@ -176,7 +190,8 @@ sealed partial class Tutu {
                 try{
                     await WaitUntil(async()=>app.browser.CoreWebView2!=null && await app.browser.ExecuteScriptAsync("document.readyState==='complete' && !!document.querySelector('#gameNav')?.onclick")== "true");
                     var main=app.browser.CoreWebView2;
-                    Console.WriteLine("PASS desktop shell");
+                    if(PlayWindow.LobbyUrl("7396")!="https://tenhou.net/3/?L7396")throw new Exception("Room URL");
+                    Console.WriteLine("PASS desktop shell and room path");
                     main.WebMessageReceived+=(s,e)=>Console.WriteLine("Test message received from "+e.Source);
                     await main.ExecuteScriptAsync("document.querySelector('#gameNav').click();document.querySelector('#play').click()");
                     await WaitUntil(async()=>await main.ExecuteScriptAsync("document.querySelector('#playMessage')?.textContent.includes('离线')")=="true");
@@ -188,22 +203,22 @@ sealed partial class Tutu {
                     await main.ExecuteScriptAsync("document.querySelector('#gameNav').click()");
                     Console.WriteLine("PASS offline ranking fallback");
                     await main.ExecuteScriptAsync("document.querySelector('#aiNav').click();document.querySelector('#roomNo').value='5246';document.querySelector('#roomNo').oninput();document.querySelector('#dispatch').click()");
-                    await WaitUntil(()=>Task.FromResult(app.miaiWindow!=null));
-                    var miai=app.miaiWindow.Controls.OfType<WebView2>().Single();
-                    await WaitUntil(async()=>miai.CoreWebView2!=null && await miai.ExecuteScriptAsync("document.querySelector('input[placeholder=\"1234\"]')?.value==='5246' && Array.from(document.querySelectorAll('button[aria-pressed=true]')).some(b=>b.offsetWidth&&b.textContent==='2')")=="true");
+                    await WaitUntil(()=>Task.FromResult(app.dispatchWindow!=null));
+                    var miai=app.dispatchWindow.Controls.OfType<WebView2>().Single();
+                    await WaitUntil(async()=>miai.CoreWebView2!=null && await miai.ExecuteScriptAsync("document.querySelector('[data-test-sent]')!==null && document.querySelector('input[placeholder=\"1234\"]')?.value==='5246' && Array.from(document.querySelectorAll('button[aria-pressed=true]')).some(b=>b.offsetWidth&&b.textContent==='2')")=="true");
                     var original=miai.Source.AbsoluteUri;
                     foreach(string kind in new[]{"simulate","take-over"}){
                         string path="/r/fixture/"+kind+"/42/actual";
                         await miai.ExecuteScriptAsync("window.open('"+path+"','_blank','noopener')");
-                        await WaitUntil(()=>Task.FromResult(app.miaiWindow.OwnedForms.Length==1));
-                        var child=app.miaiWindow.OwnedForms.Single();
+                        await WaitUntil(()=>Task.FromResult(app.dispatchWindow.OwnedForms.Length==1));
+                        var child=app.dispatchWindow.OwnedForms.Single();
                         var branch=child.Controls.OfType<WebView2>().Single();
                         await WaitUntil(async()=>branch.CoreWebView2!=null && await branch.ExecuteScriptAsync("document.title==='Offline branch' && location.pathname==='"+path+"'")=="true");
                         if(miai.Source.AbsoluteUri!=original||branch.CoreWebView2.Settings.IsWebMessageEnabled)throw new Exception("Branch isolation failed");
                         child.Close();
                         Console.WriteLine("PASS Miai branch "+kind);
                     }
-                    app.miaiWindow.Close();
+                    app.dispatchWindow.Close();
                     Console.WriteLine("PASS Miai official dispatch form, no submission");
                     await main.ExecuteScriptAsync("document.querySelector('#gameNav').click()");
                     app.playing=new PlayWindow(app,Path.Combine(app.home,"TestGame"),true,null){Opacity=0,ShowInTaskbar=false};

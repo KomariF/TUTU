@@ -12,7 +12,8 @@ Copy-Item GameLook.cs,CaptionUpdate.cs,Uninstall.cs,Updates.cs,PlayTest.cs $dest
 $play=(Get-Content Play.cs -Raw).Replace('web.Navigate(replay??','if(Path.GetFileName(Folder)=="Fixture"){OpenFixture(web);return;} web.Navigate(replay??')
 $play=$play.Replace('if(MessageBox.Show(this,"关闭可能','if(Path.GetFileName(Folder)!="Fixture" && MessageBox.Show(this,"关闭可能')
 # Allow the isolated Miai form check while keeping local game data and sync offline.
-$play=$play.Replace('if(offline){MessageBox.Show(this,"Miai','if(false){MessageBox.Show(this,"Miai').Replace('form.Show(this);','form.Opacity=0;form.ShowInTaskbar=false;form.Show(this);')
+if(!$play.Contains('send.click()')){throw 'Dispatch fixture not installed'}
+$play=$play.Replace('send.click()', "send.dataset.testSent='1';send.disabled=true;send.textContent='Waiting for players'").Replace('if(offline){DispatchInfo','if(false){DispatchInfo').Replace('form.Show(this);','form.Opacity=0;form.ShowInTaskbar=false;form.Show(this);')
 $play=$play.Replace('child.Show(owner);','child.Opacity=0;child.ShowInTaskbar=false;child.Show(owner);').Replace('ConfigureMiai(child,web);','ConfigureMiai(child,web); MockBranch(web);')
 $play | Set-Content "$dest/Play.cs"
 Set-Location $dest

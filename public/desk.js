@@ -39,13 +39,14 @@
   return localStorage.getItem(key)
  }
  window.addEventListener('tutu-refreshed',()=>{if(owner===data?.id)sync()})
- async function launchGame(id,previous=false){
+ async function launchGame(id,previous=false,lobby=null){
   const request={type:'play-open',owner,profile:id,temporary:temporary(),previous}
   try{
+   if(lobby)request.room=lobby
    if(!request.temporary)request.look=await skins.launchLook(id)
-   if(request.owner===owner&&request.temporary===temporary()&&!active)bridge.postMessage(request)
+   if(request.owner===owner&&request.temporary===temporary()&&(!active||lobby))bridge.postMessage(request)
   }catch{
-   const status=el(previous?'recoverNote':'playMessage')
+   const status=el(lobby?'roomStatus':previous?'recoverNote':'playMessage')
    if(status)status.textContent='无法读取外观，请到「我的」重新保存或恢复天凤原设置。'
   }
  }
@@ -53,23 +54,34 @@
  let active=false,recentTicket=0,libraryTicket=0,refreshLibrary=null
  const temporary=()=>localStorage.getItem('temporary')==='1'
  const filters={category:0,mode:0,keyword:'',kind:0,limit:30}
- const room={number:'',players:4,count:2,east:true}
+ const room={number:'',players:4,count:2,east:true,model:'B',speed:1}
+ let dispatching=false,dispatchText=''
+ function dispatchStatus(){
+  if(!el('dispatch'))return
+  el('dispatch').textContent=dispatching?'查看派遣':'派遣 AI'
+  el('dispatchNote').textContent=dispatchText
+ }
  function training(){
-  desk.innerHTML=`<section class="panel training">
-   <div class="row"><h2>天凤个室</h2><span class="pill">Miai Mahjong · nanomena</span></div>
-   <p>约好友到同一间天凤个室，由一人派遣 AI 补足空位。对局在天凤进行。</p>
-   <div class="roomLayout"><div>
-    <label>个室号　<input id="roomNo" inputmode="numeric" maxlength="5" placeholder="1000 – 7999"></label>
-    <button id="rollRoom">随机号码</button>
-    <p>号码不独占，进入后请核对在场玩家。</p>
-    <div class="row"><label>人数　<select id="roomPlayers"><option value="4">四麻</option><option value="3">三麻</option></select></label>
-    <label>局制　<select id="roomLength"><option>东风</option><option>半庄</option></select></label></div>
-    <h3>派遣 AI 数量</h3><div class="row" id="botCounts"></div>
-   </div><div class="seating"><b id="ruleName"></b><h2 id="seatSummary"></h2><div id="seatPlan"></div><p>席位示意 · 实际入座以天凤为准</p></div></div>
-   <div class="row"><button id="inviteRoom">复制邀请</button><button id="lobbyCmd">复制进房指令</button><button id="goLobby">打开天凤</button><button class="primary right" id="dispatch">前往 Miai 派遣</button></div>
-   <p id="roomStatus" role="status"></p>
-   <p>在天凤大厅聊天框发送进房指令，再选择上方所示规则预约。好友无需重复派遣。房主请在 Miai 页面核对人数、模型和速度，完成验证后点击「派遣」。</p>
-   <p>赛后可在「牌谱库」展开有链接的记录，点击「Miai 复盘」。使用在线服务需要联网。</p></section>`
+  desk.innerHTML=`<section class="training roomLayout">
+   <div class="panel roomSide"><h2>天凤个室</h2>
+    <label>个室号</label><div class="row"><input id="roomNo" aria-label="个室号" maxlength="5" placeholder="1000 – 7999"><button id="rollRoom">随机号码</button></div>
+    <p>与好友使用同一房号，进入后预约相同规则。随机号码不独占。</p>
+    <p id="archiveHint"></p><p id="roomStatus" role="status"></p>
+    <button class="primary" id="goLobby">进入个室</button></div>
+   <div class="panel roomSide"><div class="row"><h2>AI 派遣</h2><small class="right">Miai Mahjong · nanomena</small></div>
+    <div class="row">个室号 <b id="destRoom"></b><span class="right pill" id="ruleName"></span></div>
+    <div class="row"><select aria-label="人数" id="roomPlayers"><option value="4">四麻</option><option value="3">三麻</option></select>
+    <select aria-label="局制" id="roomLength"><option>东风</option><option>半庄</option></select></div>
+    <div class="row" id="botCounts"></div><b id="seatSummary"></b>
+    <div class="row"><select id="botModel" aria-label="模型"><option value="A">Miai A · 争一</option><option value="B">Miai B · 均衡</option><option value="C">Miai C · 避末</option></select>
+    <select id="botSpeed" aria-label="速度"><option>快</option><option>中速</option><option>慢</option></select></div>
+    <small>仅需一人派遣。点击即向 Miai 提交，遇到验证请在官方窗口完成。</small>
+    <span id="dispatchNote" role="status"></span><button class="primary" id="dispatch">派遣 AI</button></div></section>`
+  el('archiveHint').textContent=owner&&!temporary()?'归档至 '+owner+' 的「个室」 · 不计入段位战':'未绑定昵称或处于临时模式，本次不自动归档。'
+  el('botModel').value=room.model;el('botSpeed').selectedIndex=room.speed
+  el('botModel').onchange=e=>room.model=e.target.value
+  el('botSpeed').onchange=e=>room.speed=e.target.selectedIndex
+  dispatchStatus()
   const field=el('roomNo'),players=el('roomPlayers'),length=el('roomLength'),status=el('roomStatus')
   field.value=room.number;players.value=room.players;length.selectedIndex=room.east?0:1
   function paint(){
@@ -82,7 +94,7 @@
     b.onclick=()=>{room.count=n;paint()};el('botCounts').append(b)
    }
    el('seatSummary').textContent=humans+' 位真人 · '+room.count+' 个 AI'
-   el('seatPlan').innerHTML='<span>自己</span>'+'<span>好友</span>'.repeat(humans-1)+'<span class="bot">Miai</span>'.repeat(room.count)
+   el('destRoom').textContent=valid()?'L'+room.number:'待填写'
    el('ruleName').textContent=(room.players===4?'四':'三')+'般'+(room.east?'東':'南')+'喰赤'
    el('dispatch').hidden=!room.count
    status.textContent=room.number&&!valid()?'请输入 1000–7999 的天凤个室号。':''
@@ -92,18 +104,22 @@
   length.onchange=()=>{room.east=!length.selectedIndex;paint()}
   field.oninput=()=>{room.number=field.value.trim().replace(/^L/i,'');paint()}
   el('rollRoom').onclick=()=>{field.value=String(1000+Math.floor(Math.random()*7000));field.oninput()}
-  for(const key of ['inviteRoom','lobbyCmd','dispatch'])el(key).onclick=async()=>{
-   if(!valid()){status.textContent='请先填写 1000–7999 的个室号。';field.focus();return}
-   const cmd='/lobby '+room.number
-   if(key==='dispatch'){
-    if(!bridge){status.textContent='请使用兔兔桌面版派遣。';return}
-    bridge.postMessage({type:'miai',room:room.number,players:room.players,count:room.count,east:room.east})
-    status.textContent='请在 Miai 窗口确认派遣，当前页面不代表入座状态。';return
-   }
-   try{await navigator.clipboard.writeText(key==='lobbyCmd'?cmd:'天凤个室 L'+room.number+' · '+el('ruleName').textContent+' · '+el('seatSummary').textContent+'，在天凤大厅发送 '+cmd+' 进入。');status.textContent='已复制。'}
-   catch{status.textContent='请手动复制 '+cmd}
+  function check(){
+   if(valid())return true
+   status.textContent='请先填写 1000–7999 的个室号。';field.focus();return false
   }
-  el('goLobby').onclick=()=>{if(!bridge)return window.open('https://tenhou.net/3/','_blank');if(active)bridge.postMessage({type:'play-focus'});else launchGame(profile())}
+  el('dispatch').onclick=()=>{
+   if(!bridge){status.textContent='请使用兔兔桌面版派遣。';return}
+   if(dispatching)return bridge.postMessage({type:'dispatch-focus'})
+   if(!check()||!room.count)return
+   dispatching=true;dispatchText='L'+room.number+' · 正在连接 Miai…';dispatchStatus()
+   bridge.postMessage({type:'miai',room:room.number,players:room.players,count:room.count,east:room.east,model:room.model,speed:room.speed})
+  }
+  el('goLobby').onclick=()=>{
+   if(!check())return
+   if(!bridge)return window.open('https://tenhou.net/3/?L'+room.number,'_blank','noopener')
+   launchGame(profile(),false,room.number)
+  }
   paint()
  }
  function resetFilters(){Object.assign(filters,{category:0,mode:0,keyword:'',kind:0,limit:30})}
@@ -200,6 +216,7 @@
  window.addEventListener('online',()=>{if(el('play'))el('playMessage').textContent=lastImport})
 
  bridge?.addEventListener('message',async({data:m})=>{
+  if(m.type==='dispatch-status'){dispatching=m.busy;dispatchText=m.text;dispatchStatus();return}
   if(m.type==='play-session'){
    active=m.active;session()
    if(!active&&el('play'))recent()
@@ -278,7 +295,7 @@
   }else if(tab==='settings'){
    desk.innerHTML='<div class="settingsGrid prefs"><div id="appearance"></div>'+account()+login()+'</div>'
   }else{
-   desk.innerHTML=owner?'<section class="panel"><div class="row"><h2>'+esc(owner)+' 的牌谱库</h2><button id="switchPlayer" class="right">切换昵称</button></div><p>在兔兔内进入天凤后自动检查本机个人牌谱，结算后保留本人视角。公开战绩用于补充开局时间和规则。只有时段的记录尚未匹配到准确分钟。</p>'+recovery()+'<details><summary>个人数据统计</summary><div id="bookStats" class="cards"></div><p>仅统计我的对局，按当前搜索和筛选条件计算。</p></details><details><summary>备份与恢复</summary><p>导出当前昵称的牌谱索引、分享链接、笔记、收藏、书签和段位记录，另含本机收藏玩家。明文文件，请妥善保管。不含登录信息、素材或完整回放。</p><div class="row"><label><input type="checkbox" id="revive"> 恢复已移除的对局</label><button id="backupBooks">导出备份</button><label class="tool">恢复备份<input hidden type="file" id="restoreBooks" accept=".json"></label></div></details><div class="row" style="margin-top:16px"><input aria-label="天凤分享链接" id="shareUrl" placeholder="粘贴天凤牌谱链接" maxlength="2048"><button class="primary" id="addShare">导入牌谱</button></div><p role="status" id="bookNotice"></p><div class="row" id="categories" style="margin:16px 0"><button>我的对局</button><button>他人分享</button><button>我的收藏</button></div><div class="row"><input aria-label="搜索牌谱" id="keyword" placeholder="日期、玩家、规则、笔记或编号"><select aria-label="人数" id="bookMode"><option>全部人数</option><option>四麻</option><option>三麻</option></select><select aria-label="牌谱类型" id="bookKind"><option>全部</option><option>已有链接</option><option>等待链接</option><option>收藏</option><option>个人牌谱</option></select></div><p id="bookState" role="status">正在读取…</p><div id="books"></div></section>':account()
+   desk.innerHTML=owner?'<section class="panel"><div class="row"><h2>'+esc(owner)+' 的牌谱库</h2><button id="switchPlayer" class="right">切换昵称</button></div><p>在兔兔内进入天凤后自动检查本机个人牌谱，结算后保留本人视角。公开战绩用于补充开局时间和规则。只有时段的记录尚未匹配到准确分钟。</p>'+recovery()+'<details><summary>个人数据统计</summary><div id="bookStats" class="cards"></div><p>默认只统计段位战。切换到「个室」单独统计真人和 AI 个室。</p></details><details><summary>备份与恢复</summary><p>导出当前昵称的牌谱索引、分享链接、笔记、收藏、书签和段位记录，另含本机收藏玩家。明文文件，请妥善保管。不含登录信息、素材或完整回放。</p><div class="row"><label><input type="checkbox" id="revive"> 恢复已移除的对局</label><button id="backupBooks">导出备份</button><label class="tool">恢复备份<input hidden type="file" id="restoreBooks" accept=".json"></label></div></details><div class="row" style="margin-top:16px"><input aria-label="天凤分享链接" id="shareUrl" placeholder="粘贴天凤牌谱链接" maxlength="2048"><button class="primary" id="addShare">导入牌谱</button></div><p role="status" id="bookNotice"></p><div class="row" id="categories" style="margin:16px 0"><button>我的对局</button><button>他人分享</button><button>我的收藏</button><button>段位战</button><button>个室</button></div><div class="row"><input aria-label="搜索牌谱" id="keyword" placeholder="日期、玩家、规则、笔记或编号"><select aria-label="人数" id="bookMode"><option>全部人数</option><option>四麻</option><option>三麻</option></select><select aria-label="牌谱类型" id="bookKind"><option>全部</option><option>已有链接</option><option>等待链接</option><option>收藏</option><option>个人牌谱</option></select></div><p id="bookState" role="status">正在读取…</p><div id="books"></div></section>':account()
    if(owner){
     if(focus)resetFilters()
     el('switchPlayer').onclick=()=>open('settings').then(()=>el('mine')?.focus())
@@ -464,11 +481,12 @@
    filters.category=category;filters.mode=mode.selectedIndex
    tabs.forEach((b,i)=>{b.classList.toggle('primary',i===category);b.setAttribute('aria-pressed',String(i===category))})
    const term=keyword.value.trim().toLowerCase().split(/\s+/)
-   const matches=entries.filter(r=>[!r.shared,r.shared,r.star][category]&&(!filters.mode||r.rule.startsWith(filters.mode===1?'四':'三'))&&term.every(t=>[r.time,r.rule,compactRule(r.rule),r.note,r.log,...r.players.map(p=>p[0])].some(v=>v?.toLowerCase().includes(t)))&&[true,r.log,!r.log,r.star,!r.shared&&r.tw!=null][filter.selectedIndex])
+   const privateGame=r=>!!Number(r.log?.split('-')[2])
+   const matches=entries.filter(r=>[!r.shared,r.shared,r.star,!r.shared&&!privateGame(r),!r.shared&&privateGame(r)][category]&&(!filters.mode||r.rule.startsWith(filters.mode===1?'四':'三'))&&term.every(t=>[r.time,r.rule,compactRule(r.rule),r.note,r.log,...r.players.map(p=>p[0])].some(v=>v?.toLowerCase().includes(t)))&&[true,r.log,!r.log,r.star,!r.shared&&r.tw!=null][filter.selectedIndex])
    el('bookStats').innerHTML=[4,3].map(n=>{
-    const a=matches.filter(r=>!r.shared&&r.players.length===n)
+    const a=matches.filter(r=>!r.shared&&privateGame(r)===(category===4)&&r.players.length===n)
     const mean=f=>a.reduce((s,r)=>s+f(r),0)/a.length
-    return '<div class="stable"><b>'+n+' 人 · '+a.length+' 场</b>'+(a.length?'<p>平均顺位 '+mean(r=>r.rank).toFixed(2)+'　平均得分 '+score(mean(r=>r.score))+'</p><p>一位率 '+(100*mean(r=>+(r.rank===1))).toFixed(1)+'%　末位率 '+(100*mean(r=>+(r.rank===n))).toFixed(1)+'%</p>':'')+'</div>'
+    return '<div class="stable"><b>'+(category===4?'个室':'段位战')+' · '+n+' 人 · '+a.length+' 场</b>'+(a.length?'<p>平均顺位 '+mean(r=>r.rank).toFixed(2)+'　平均得分 '+score(mean(r=>r.score))+'</p><p>一位率 '+(100*mean(r=>+(r.rank===1))).toFixed(1)+'%　末位率 '+(100*mean(r=>+(r.rank===n))).toFixed(1)+'%</p>':'')+'</div>'
    }).join('')
    state.textContent=matches.length+' 场 · '+matches.filter(r=>r.log).length+' 条链接 · '+matches.filter(r=>!r.shared&&r.tw!=null).length+' 条个人牌谱'
    for(const child of [...list.children])if(!background||!child.querySelector('textarea'))child.remove()
@@ -486,7 +504,7 @@
     const existing=editors.get(r.k)
     const node=existing?.node||document.createElement('details')
     node.className='book'
-    const heading='<span class="bookMeta"><span>'+esc(r.time)+'</span><b>'+esc(compactRule(r.rule))+'</b><span>'+(r.shared?'视角 '+((r.tw??0)+1):r.rank+' 位　'+score(r.score))+'</span><span class="pill">'+(r.shared?'他人分享':r.tw!=null?'本人视角':r.log?'公开回放':'等待链接')+'</span><span class="mark">'+(r.star?'★':'')+'</span></span>'
+    const heading='<span class="bookMeta"><span>'+esc(r.time)+'</span><b>'+esc(compactRule(r.rule))+'</b><span>'+(r.shared?'视角 '+((r.tw??0)+1):r.rank+' 位　'+score(r.score))+'</span><span class="pill">'+(r.shared?'他人分享':privateGame(r)?'个室':r.tw!=null?'本人视角':r.log?'公开回放':'等待链接')+'</span><span class="mark">'+(r.star?'★':'')+'</span></span>'
     if(existing){
      node.firstChild.innerHTML=heading;addCopy(node.firstChild,r)
      if(node!==cursor&&list.moveBefore)list.moveBefore(node,cursor)

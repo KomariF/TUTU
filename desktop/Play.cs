@@ -24,6 +24,8 @@ sealed partial class Tutu {
         public string room {get;set;}
         public int players {get;set;}
         public int count {get;set;}
+        public string model {get;set;}
+        public int speed {get;set;}
         public bool east {get;set;}
     }
     bool ClosePlay(){
@@ -79,27 +81,67 @@ sealed partial class Tutu {
             if(!owner.IsDisposed)MessageBox.Show(owner,"无法打开 Miai 分支窗口，请重新打开复盘。","兔兔");
         }
     }
+    Form dispatchWindow;
+    void DispatchInfo(string text,bool busy){
+        WatchPost(new {type="dispatch-status",text,busy});
+    }
+    void ShowDispatch(){
+        if(dispatchWindow==null||dispatchWindow.IsDisposed){DispatchInfo("没有正在进行的派遣。",false);return;}
+        dispatchWindow.Opacity=1;dispatchWindow.ShowInTaskbar=true;
+        dispatchWindow.Show();dispatchWindow.WindowState=FormWindowState.Normal;dispatchWindow.Activate();
+    }
+    async void TrackDispatch(Form form,CoreWebView2 web,string room){
+        string last=null;
+        try{
+            while(!form.IsDisposed){
+                await Task.Delay(1300);
+                if(form.IsDisposed)return;
+                string state=await web.ExecuteScriptAsync(@"(()=>{
+                 const field=document.querySelector('input[placeholder=""1234""]')
+                 const b=field?.closest('.home-block')?.querySelector('button.primary-button')
+                 if(!b||!b.disabled)return ''
+                 return b.textContent.trim().slice(0,48)
+                })()");
+                if(form.IsDisposed)return;
+                var label=new JavaScriptSerializer().Deserialize<string>(state);
+                if(String.IsNullOrEmpty(label))break;
+                if(label!=last)DispatchInfo("L"+room+" · "+label,true);
+                last=label;
+            }
+        }catch{}
+        if(!form.IsDisposed){
+            DispatchInfo("L"+room+" · 请查看官方结果或完成验证，不会自动重试。",true);
+            ShowDispatch();
+        }
+    }
     async void OpenMiai(PlayRequest req){
-        if(offline){MessageBox.Show(this,"Miai 在线服务需要联网。",Title);return;}
+        if(offline){DispatchInfo("离线模式无法派遣。",false);MessageBox.Show(this,"Miai 在线服务需要联网。",Title);return;}
         if(req.players!=3&&req.players!=4)return;
         bool review=req.query!=null;
         if(review){
             if(!Regex.IsMatch(req.query,@"\Alog=[0-9a-zA-Z-]{10,80}(&tw=[0-3])?\z"))return;
-        }else if(!Regex.IsMatch(req.room??"",@"\A[1-7][0-9]{3}\z")||req.count<1||req.count>=req.players)return;
-        if(miaiWindow!=null&&!miaiWindow.IsDisposed){
+        }else if(!Regex.IsMatch(req.room??"",@"\A[1-7][0-9]{3}\z")||req.count<1||req.count>=req.players||req.speed<0||req.speed>2||!Regex.IsMatch(req.model??"",@"\A[ABC]\z"))return;
+        if(!review&&dispatchWindow!=null&&!dispatchWindow.IsDisposed){ShowDispatch();return;}
+        if(review&&miaiWindow!=null&&!miaiWindow.IsDisposed){
             miaiWindow.WindowState=FormWindowState.Normal;miaiWindow.Activate();
             MessageBox.Show(miaiWindow,"已有 Miai 页面，请先完成操作并关闭该窗口，再打开新的请求。","兔兔");return;
         }
         string value=review?"https://tenhou.net/5/?"+req.query:req.room;
-        string hint=review?"牌谱复盘 · 读取链接后请核对视角，再选择模型":"L"+req.room+" · "+req.players+"人"+(req.east?"东风":"半庄")+" · "+req.count+" 个 AI · 核对后点击派遣";
-        var form=miaiWindow=new Form{Text="兔兔 · Miai Mahjong by nanomena",Width=1120,Height=820,StartPosition=FormStartPosition.CenterScreen};
+        string hint=review?"牌谱复盘 · 读取链接后请核对视角，再选择模型":"L"+req.room+" · "+req.players+"人"+(req.east?"东风":"半庄")+" · "+req.count+" 个 AI · Miai 派遣";
+        var form=new Form{Text="兔兔 · Miai Mahjong by nanomena",Width=1120,Height=820,StartPosition=FormStartPosition.CenterScreen};
+        if(review)miaiWindow=form;
+        else{
+            dispatchWindow=form;
+            form.Opacity=0;form.ShowInTaskbar=false;
+            form.FormClosed+=(s,e)=>{dispatchWindow=null;DispatchInfo("派遣窗口已关闭。已提交的派遣不会自动撤销。",false);};
+        }
         var panel=new ToolStrip{GripStyle=ToolStripGripStyle.Hidden};
         var note=new ToolStripLabel("正在连接 Miai…");
         panel.Items.Add(new ToolStripLabel(hint));
         panel.Items.Add(new ToolStripButton(review?"复制链接":"复制房号",null,(s,e)=>{try{Clipboard.SetText(value);note.Text="已复制";}catch{note.Text="复制失败";}}));
         panel.Items.Add(note);
         var view=new WebView2{Dock=DockStyle.Fill};
-        form.Controls.Add(view);form.Controls.Add(panel);form.Show(this);
+        form.Controls.Add(view);form.Controls.Add(panel);form.Show(this);if(!review)form.Hide();
         try{
             var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(home,"MiaiProfile"));
             if(form.IsDisposed)return;
@@ -107,7 +149,7 @@ sealed partial class Tutu {
             if(form.IsDisposed)return;
             var web=view.CoreWebView2;
             ConfigureMiai(form,web);
-            var payload=new JavaScriptSerializer().Serialize(new {review,value,req.players,req.count,req.east});
+            var payload=new JavaScriptSerializer().Serialize(new {review,value,req.players,req.count,req.east,req.model,req.speed});
             const string fill=@"(p=>{
  if(location.origin!=='https://riichi.miai.moe'||!['/','/play'].includes(location.pathname))return false
  function pick(buttons,i,size){
@@ -126,6 +168,9 @@ sealed partial class Tutu {
   if(!pick(groups[0].querySelectorAll('button'),p.east?1:2,3))return false
   if(groups[1].textContent.trim()!==(p.players===4?'123':'12'))return false
   if(!pick(groups[1].querySelectorAll('button'),p.count-1,p.players-1))return false
+  if(!pick(groups[2].querySelectorAll('button'),p.speed,3))return false
+  const model=Array.from(field.closest('section').querySelectorAll('button.model-pair')).find(b=>b.textContent.trim().startsWith('Miai '+p.model))
+  if(!model||!pick([model],0,1))return false
  }
  if(field.value!==p.value){
   if(field.value)return false
@@ -134,6 +179,11 @@ sealed partial class Tutu {
   return false
  }
  field.scrollIntoView({block:'center'})
+ if(!p.review){
+  const send=field.closest('.home-block')?.querySelector('button.primary-button')
+  if(!send||send.disabled||!['派遣','Send'].includes(send.textContent.trim()))return false
+  send.click()
+ }
  return true
 })";
             web.Navigate("https://riichi.miai.moe/");
@@ -141,17 +191,25 @@ sealed partial class Tutu {
                 await Task.Delay(350);
                 if(form.IsDisposed)return;
                 if(await web.ExecuteScriptAsync(fill+"("+payload+")")=="true"){
-                    if(!form.IsDisposed)note.Text="已预填 · 尚未提交";
+                    if(form.IsDisposed)return;
+                    if(review)note.Text="已预填 · 尚未提交";
+                    else{
+                        note.Text="已请求派遣，请勿重复提交";
+                        DispatchInfo("L"+req.room+" · 已点击派遣，等待官方响应",true);
+                        TrackDispatch(form,web,req.room);
+                    }
                     return;
                 }
             }
             if(!form.IsDisposed)note.Text="未能预填，请复制后手动填写或检查网络";
         }catch{if(!form.IsDisposed)note.Text="加载失败，请检查网络并重新打开";}
+        if(!review&&!form.IsDisposed){DispatchInfo("自动派遣未确认，请检查官方页面。",true);ShowDispatch();}
     }
     bool HandlePlay(string json){
         if(!json.StartsWith("{"))return false;
         PlayRequest req;
         try{req=new JavaScriptSerializer().Deserialize<PlayRequest>(json);}catch{return false;}
+        if(req.type=="dispatch-focus"){ShowDispatch();return true;}
         if(req.type=="miai"){OpenMiai(req);return true;}
         if(req.type=="look-frame"){
             if(playing!=null&&!playing.IsDisposed&&Path.GetFileName(playing.Folder)==req.profile)playing.UpdateTable(req.look);
@@ -173,9 +231,13 @@ sealed partial class Tutu {
         }
         if(!Regex.IsMatch(req.profile??"",@"\A[0-9a-f-]{36}\z"))return true;
         if(req.owner!=null && (req.owner.Length>40 || Regex.IsMatch(req.owner,@"^(NoName$|ID[0-9a-z]{8}-)|[\x00-\x1f]",RegexOptions.IgnoreCase)))return true;
+        if(req.room!=null&&!Regex.IsMatch(req.room,@"\A[1-7][0-9]{3}\z"))return true;
         if(clearing){PlayInfo("正在清除资料，请稍候。");return true;}
         string folder=Path.Combine(home,"GameProfiles",req.profile);
         if(playing!=null && !playing.IsDisposed){
+            if(req.room!=null&&playing.Lobby!=req.room){
+                PlayInfo("天凤已打开。请先结束并关闭原窗口，再进入 L"+req.room+"，以免中断当前对局。");return true;
+            }
             if(req.previous || req.type=="play-clear" || folder!=playing.Folder || req.temporary!=playing.Temporary){
                 PlayInfo("请先结束并关闭原来的对局窗口，再切换登录方式、玩家或清除资料。");return true;
             }
@@ -189,7 +251,7 @@ sealed partial class Tutu {
             try{look=new GameLook(req.look);}
             catch{PlayInfo("外观配置无效，请到「我的」重新应用或恢复天凤原设置。");return true;}
         }
-        playing=new PlayWindow(this,folder,req.temporary,null,req.owner,look);
+        playing=new PlayWindow(this,folder,req.temporary,null,req.owner,look,req.room);
         if(req.previous)playing.Text="兔兔 · 默认档案 · 补收 "+req.owner+" 的牌谱";
         playing.FormClosed+=(s,e)=>{playing=null;ReportSession();};
         playing.Show();
@@ -214,6 +276,8 @@ sealed partial class Tutu {
     sealed class PlayWindow : Form {
         readonly Tutu app;
         readonly string replay;
+        public readonly string Lobby;
+        internal static string LobbyUrl(string number){return "https://tenhou.net/3/"+(number==null?"":"?L"+number);}
         readonly GameLook look;
         readonly ToolStripLabel lookStatus=new ToolStripLabel();
         readonly Timer layoutTimer=new Timer{Interval=850};
@@ -384,7 +448,8 @@ sealed partial class Tutu {
             if(disposing){layoutTimer.Dispose();scanTimer.Dispose();imports.Dispose();}
             base.Dispose(disposing);
         }
-        public PlayWindow(Tutu host,string folder,bool temporary,string url,string name=null,GameLook appearance=null){
+        public PlayWindow(Tutu host,string folder,bool temporary,string url,string name=null,GameLook appearance=null,string lobby=null){
+            Lobby=lobby;
             look=temporary||url!=null?null:appearance;
             owner=temporary||url!=null?null:name;
             scanTimer.Tick+=(s,e)=>Scan();
@@ -462,7 +527,7 @@ sealed partial class Tutu {
                         app.WatchPost(new {type="look-status",profile=Path.GetFileName(Folder),stamp=look.Stamp,ok,restore=look.Restore,text=lookStatus.Text});
                     }
                 };
-                web.Navigate(replay??"https://tenhou.net/3/");
+                web.Navigate(replay??LobbyUrl(Lobby));
             }catch{if(!IsDisposed){state.Text="天凤页面未能启动";retry.Enabled=true;}}
         }
     }

@@ -98,8 +98,10 @@ internal sealed class GameLook {
 
     // The official client reads these preferences while it loads. Track only
     // the three managed entries and preserve changes made in Tenhou itself.
+    // Ordinary lobby or a supported private lobby, never replay/settings URLs.
+    const string LobbySearch=@"(/^(?:\?L[1-7][0-9]{3})?$/.test(location.search))";
     const string Apply=@"(wanted=>{
-      if(window!==top||location.origin!=='https://tenhou.net'||!/^\/3\/(?:index\.html)?$/.test(location.pathname)||location.search)return;
+      if(window!==top||location.origin!=='https://tenhou.net'||!/^\/3\/(?:index\.html)?$/.test(location.pathname)||!"+LobbySearch+@")return;
       const keys=['backgroundImage','msk','se'],backup='tutu.look.v1';
       const read=k=>localStorage.getItem(k);
       const write=(k,v)=>v===null?localStorage.removeItem(k):localStorage.setItem(k,v);
@@ -143,7 +145,7 @@ internal sealed class GameLook {
     }
     internal async Task<bool> Verify(CoreWebView2 web){
         var value=await web.ExecuteScriptAsync(@"(p=>location.origin==='https://tenhou.net'&&
-           /^\/3\/(?:index\.html)?$/.test(location.pathname)&&!location.search&&
+           /^\/3\/(?:index\.html)?$/.test(location.pathname)&&"+LobbySearch+@"&&
            (Object.keys(p).length?Object.entries(p).every(([k,v])=>localStorage.getItem(k)===v):
            localStorage.getItem('tutu.look.v1')===null))("+prefs+")");
         return value=="true";
